@@ -1,0 +1,560 @@
+[
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 0,
+      "dy": 0,
+      "friction": 0.67,
+      "mass": 36,
+      "close": 86,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.348,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.914,
+    "height": 99.765,
+    "peakForce": 2.89,
+    "peakPen": 0.045,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 0,
+      "dy": 0,
+      "friction": 0.2,
+      "mass": 36,
+      "close": 86,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.348,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.915,
+    "height": 99.768,
+    "peakForce": 2.89,
+    "peakPen": 0.045,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 0,
+      "dy": 0,
+      "friction": 0.35,
+      "mass": 65,
+      "close": 86,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.422,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.918,
+    "height": 99.799,
+    "peakForce": 2.91,
+    "peakPen": 0.042,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 8,
+      "dy": 4,
+      "friction": 0.2,
+      "mass": 65,
+      "close": 86,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.348,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": false,
+    "gate": false,
+    "gateLift": -0.0,
+    "height": -0.001,
+    "peakForce": 3.65,
+    "peakPen": 0.077,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": -8,
+      "dy": 6,
+      "friction": 0.35,
+      "mass": 65,
+      "close": 86,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.416,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.918,
+    "height": 99.799,
+    "peakForce": 2.97,
+    "peakPen": 0.066,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 8,
+      "dy": -6,
+      "friction": 0.35,
+      "mass": 65,
+      "close": 86,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.427,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.91,
+    "height": 99.791,
+    "peakForce": 3.01,
+    "peakPen": 0.059,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 0,
+      "dy": 18,
+      "friction": 0.67,
+      "mass": 36,
+      "close": 86,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.743,
+      1.399,
+      1.131,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.914,
+    "height": 99.765,
+    "peakForce": 12.95,
+    "peakPen": 0.098,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 0,
+      "dy": -18,
+      "friction": 0.67,
+      "mass": 36,
+      "close": 86,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.325,
+      1.104,
+      0.413,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.91,
+    "height": 99.76,
+    "peakForce": 11.11,
+    "peakPen": 0.08,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 0,
+      "dy": 0,
+      "friction": 0.08,
+      "mass": 36,
+      "close": 86,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.348,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": false,
+    "gate": false,
+    "gateLift": -0.001,
+    "height": -0.001,
+    "peakForce": 2.9,
+    "peakPen": 0.045,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 0,
+      "dy": 0,
+      "friction": 0.67,
+      "mass": 36,
+      "close": 73,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.348,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.798,
+    "height": 99.434,
+    "peakForce": 10.56,
+    "peakPen": 0.152,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 0,
+      "dy": 0,
+      "friction": 0.2,
+      "mass": 36,
+      "close": 73,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.348,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.799,
+    "height": 99.438,
+    "peakForce": 10.55,
+    "peakPen": 0.152,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 0,
+      "dy": 0,
+      "friction": 0.35,
+      "mass": 65,
+      "close": 73,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.422,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.841,
+    "height": 99.582,
+    "peakForce": 10.61,
+    "peakPen": 0.097,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 8,
+      "dy": 4,
+      "friction": 0.2,
+      "mass": 65,
+      "close": 73,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.427,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.838,
+    "height": 99.581,
+    "peakForce": 10.64,
+    "peakPen": 0.162,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": -8,
+      "dy": 6,
+      "friction": 0.35,
+      "mass": 65,
+      "close": 73,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.416,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.831,
+    "height": 99.573,
+    "peakForce": 10.66,
+    "peakPen": 0.151,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 8,
+      "dy": -6,
+      "friction": 0.35,
+      "mass": 65,
+      "close": 73,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.427,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.835,
+    "height": 99.577,
+    "peakForce": 10.66,
+    "peakPen": 0.153,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 0,
+      "dy": 18,
+      "friction": 0.67,
+      "mass": 36,
+      "close": 73,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.743,
+      1.399,
+      1.131,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.8,
+    "height": 99.436,
+    "peakForce": 12.95,
+    "peakPen": 0.152,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 0,
+      "dy": -18,
+      "friction": 0.67,
+      "mass": 36,
+      "close": 73,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.325,
+      1.104,
+      0.413,
+      1.361,
+      0.059
+    ],
+    "success": true,
+    "gate": true,
+    "gateLift": 14.806,
+    "height": 99.443,
+    "peakForce": 11.11,
+    "peakPen": 0.152,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  },
+  {
+    "config": {
+      "x": 475,
+      "y": -180,
+      "height": 37,
+      "dx": 0,
+      "dy": 0,
+      "friction": 0.08,
+      "mass": 36,
+      "close": 73,
+      "lift": 100,
+      "yaw": 90
+    },
+    "peakActuatorNm": [
+      1.049,
+      1.348,
+      1.104,
+      0.271,
+      1.361,
+      0.059
+    ],
+    "success": false,
+    "gate": false,
+    "gateLift": -0.001,
+    "height": -0.003,
+    "peakForce": 10.56,
+    "peakPen": 0.152,
+    "holdFraction": 1.0,
+    "collisions": [],
+    "dt": 0.001
+  }
+]

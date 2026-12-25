@@ -1,0 +1,20 @@
+{
+  "source": "dice/work/blind/v6/parameters.csv",
+  "rows": 151,
+  "median": {
+    "radius_m": 0.053,
+    "die_side_R": 0.31630769,
+    "corner_fraction": 0.16,
+    "table_static_mu": 0.37,
+    "wall_restitution": 0.25,
+    "wall_radius_R": 0.912,
+    "cup_height_R": 1.6,
+    "inertia_factor": 0.15,
+    "roll_resistance": 0.037,
+    "table_restitution": 0.26,
+    "wall_static_mu": 0.19240000000000002,
+    "taper": 0.11,
+    "lip_R": 0.004,
+    "kinetic_ratio": 0.78
+  }
+}

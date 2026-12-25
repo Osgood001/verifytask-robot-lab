@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UR5 · 骰盅自动化实验台</title>
+  <link rel="stylesheet" href="/lab.css">
+  <script type="importmap">{"imports":{"three":"/ui/build/three.module.min.js"}}</script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="26" height="28" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M3 30h25M8 29l3-12-5-7 11-6 9 9-5 4-6-6-3 2 5 5-2 11M20 19l3 4m5-9 3 4"/>
+        <circle cx="12" cy="18" r="3"/>
+      </svg>
+      <div>
+        <b>UR5 <em>/</em> 骰盅自动化实验台</b>
+        <small>VERIFY TASK · ISAAC SIM 4800Hz 回放 · 远程安全控制</small>
+      </div>
+    </div>
+    <div class="header-status">
+      <span id="gwBadge" class="pill">连接状态检查中…</span>
+      <span id="leaseBadge" class="pill">租约空闲</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT: 3D Robot & Isaac Sim Playback Environment -->
+    <section class="stage">
+      <div id="view">
+        <div id="busy">正在加载 Isaac Sim 3D 场景与 14s 轨迹…</div>
+        <div id="scene-label">
+          <small id="modeTag">ISAAC REGRIP · 4800Hz</small>
+          <strong id="stageName">起姿接近</strong>
+        </div>
+        <div id="views">
+          <button id="vOrbit" class="active" type="button">全景</button>
+          <button id="vDetail" type="button">特写</button>
+          <button id="vTop" type="button">俯视</button>
+          <button id="vFull" type="button" title="全屏">⛶</button>
+        </div>
+        <div id="hud">
+          <span>指间距 <b id="hudGap">21.0</b> mm</span>
+          <span>夹持力 <b id="hudForce">0.0</b> N</span>
+          <span>骰子点数 <b id="hudFace">2</b></span>
+          <span>底托压紧 <b id="hudSeat">0.0</b> N</span>
+        </div>
+        <div class="view-note">拖动旋转 · 滚轮缩放 · 右键平移</div>
+      </div>
+
+      <div class="playback">
+        <div class="strip">
+          <button id="playBtn" class="accent" type="button">▶ 播放仿真</button>
+          <button id="resetBtn" type="button" title="从头回放">↺</button>
+          <b id="clock">0.00 / 14.00 s</b>
+          <input id="seek" type="range" min="0" max="14" step="0.033" value="0" aria-label="仿真时间">
+          <select id="speed" aria-label="倍速">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1.0×</option>
+            <option value="2">2.0×</option>
+          </select>
+        </div>
+        <div id="stages" class="stages"></div>
+        <div class="meta-bar">
+          <span id="simSummary">Isaac Sim 基准：67,200 步 · 抬升 30 mm 横摇 46 mm · 指力 6.5–12.1 N · 骰子翻面 2 → 4（无散落）</span>
+          <span id="livePoseText">真机 TCP: 读取中…</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Live Camera + Interactive API Key Control & Copyable Prompt -->
+    <aside>
+      <section id="field" class="card">
+        <div class="viewport">
+          <img id="photo" src="/scene.png" alt="现场工作台">
+          <div class="camera-label" id="camera-label">历史照片</div>
+          <button id="expandCam" type="button" aria-label="放大现场画面" title="放大现场画面">⛶</button>
+        </div>
+        <div class="cam-bar">
+          <div>
+            <strong id="source">RealSense D455 · 台面</strong>
+            <span id="stamp">2026-12-25 11:55 · 北京时间</span>
+          </div>
+          <div class="cam-tools">
+            <button id="switchCamera" type="button">深度</button>
+            <button id="watch" type="button">暂停</button>
+          </div>
+        </div>
+        <p id="health" class="muted">正在连接 8765 实时画面…</p>
+      </section>
+
+      <section class="card control-card">
+        <div class="tabs">
+          <button id="tabControl" class="active" type="button">实机操作（API Key）</button>
+          <button id="tabPrompt" type="button">复制接入提示词</button>
+        </div>
+
+        <!-- TAB 1: Live API Key Control -->
+        <div id="panelControl" class="tab-body">
+          <div class="key-row">
+            <input id="apiKeyInput" type="password" placeholder="粘贴 API Key (rvt_...)" autocomplete="off">
+            <button id="toggleKeyBtn" type="button" title="显示/隐藏">👁</button>
+          </div>
+          <div class="lease-row">
+            <button id="acquireBtn" class="accent" type="button">申请 10 分钟独占时段</button>
+            <button id="releaseBtn" type="button" disabled>释放时段</button>
+          </div>
+          <div id="leaseInfo" class="status-box">填入 Key 并申请 10 分钟独占时段后即可实时点动机械臂。</div>
+
+          <div class="jog-header">
+            <span>交互式点动（3D 电子围栏防撞保护）</span>
+            <select id="stepMm" aria-label="单步步长">
+              <option value="5">步长 5 mm</option>
+              <option value="10" selected>步长 10 mm</option>
+              <option value="20">步长 20 mm</option>
+            </select>
+          </div>
+          <div class="jog-grid">
+            <button class="jog" data-axis="x" data-dir="-1" type="button" disabled>-X 后退</button>
+            <button class="jog" data-axis="x" data-dir="1" type="button" disabled>+X 前进</button>
+            <button class="jog" data-axis="y" data-dir="-1" type="button" disabled>-Y 左移</button>
+            <button class="jog" data-axis="y" data-dir="1" type="button" disabled>+Y 右移</button>
+            <button class="jog" data-axis="z" data-dir="1" type="button" disabled>+Z 上升</button>
+            <button class="jog" data-axis="z" data-dir="-1" type="button" disabled>-Z 下降</button>
+          </div>
+          <div class="stop-row">
+            <button id="refreshStatusBtn" type="button">刷新状态</button>
+            <button id="stopBtn" class="danger" type="button">■ 紧急停止 STOP</button>
+          </div>
+          <pre id="ctrlLog" class="log-box">就绪：等待连接…</pre>
+        </div>
+
+        <!-- TAB 2: Copyable Prompt for Agents / Developers -->
+        <div id="panelPrompt" class="tab-body" hidden>
+          <p class="muted" style="margin:0 0 8px">将下方提示词发给协作者或直接贴给 Claude / Codex / Cursor 等 Agent，替换 API Key 即可安全调用本实验台：</p>
+          <textarea id="promptText" readonly rows="12"></textarea>
+          <div class="lease-row" style="margin-top:8px">
+            <button id="copyPromptBtn" class="accent" type="button">📋 一键复制接入提示词</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script defer src="/feed.js"></script>
+  <script type="module" src="/lab.js"></script>
+</body>
+</html>

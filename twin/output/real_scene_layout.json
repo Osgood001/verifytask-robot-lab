@@ -1,0 +1,231 @@
+{
+  "coordinate_frame": "Isaac Sim Breadboard (mm, Z=0 at breadboard top surface)",
+  "live_d455": {
+    "captured_at": 1798170918.685717,
+    "valid_pct": 45.9,
+    "intrinsics": {
+      "fx": 382.76,
+      "fy": 382.39,
+      "cx": 323.27,
+      "cy": 244.82
+    },
+    "cups": [
+      {
+        "pixel_uv": [
+          302.0,
+          299.0
+        ],
+        "area_px": 11374,
+        "surface_depth_mm": 241.0,
+        "camera_xyz_mm": [
+          -15.6,
+          39.8,
+          281.0
+        ]
+      },
+      {
+        "pixel_uv": [
+          414.0,
+          252.0
+        ],
+        "area_px": 7645,
+        "surface_depth_mm": 297.0,
+        "camera_xyz_mm": [
+          79.9,
+          6.3,
+          337.0
+        ]
+      }
+    ],
+    "cup_spacing_mm": 115.7
+  },
+  "video_detection": {
+    "source_frame": "observation/visible0.png",
+    "resolution": [
+      960,
+      540
+    ],
+    "board_json_keys": [
+      "timing",
+      "stats",
+      "frame",
+      "acceptedForRobot",
+      "roi"
+    ],
+    "detected_dice_count": 8,
+    "detected_dice": [
+      {
+        "pixel_uv": [
+          657.2,
+          467.2
+        ],
+        "area_px": 168,
+        "in_tray": false
+      },
+      {
+        "pixel_uv": [
+          686.6,
+          498.4
+        ],
+        "area_px": 204,
+        "in_tray": false
+      },
+      {
+        "pixel_uv": [
+          712.0,
+          465.0
+        ],
+        "area_px": 185,
+        "in_tray": false
+      },
+      {
+        "pixel_uv": [
+          786.9,
+          447.0
+        ],
+        "area_px": 169,
+        "in_tray": false
+      },
+      {
+        "pixel_uv": [
+          828.0,
+          475.6
+        ],
+        "area_px": 156,
+        "in_tray": false
+      },
+      {
+        "pixel_uv": [
+          869.7,
+          465.6
+        ],
+        "area_px": 156,
+        "in_tray": false
+      },
+      {
+        "pixel_uv": [
+          881.3,
+          451.0
+        ],
+        "area_px": 147,
+        "in_tray": false
+      },
+      {
+        "pixel_uv": [
+          881.5,
+          505.3
+        ],
+        "area_px": 242,
+        "in_tray": false
+      }
+    ]
+  },
+  "isaac_scene": {
+    "cup_a_mm": [
+      -165,
+      42,
+      0
+    ],
+    "cup_b_mm": [
+      112,
+      190,
+      0
+    ],
+    "dish_mm": [
+      -132,
+      -52,
+      0
+    ],
+    "active_die_mm": [
+      -130,
+      -51,
+      10.65
+    ],
+    "table_dice": [
+      {
+        "id": "D01",
+        "x_mm": -51,
+        "y_mm": -18,
+        "top": 2,
+        "yaw_deg": 32
+      },
+      {
+        "id": "D02",
+        "x_mm": -32,
+        "y_mm": 11,
+        "top": 3,
+        "yaw_deg": 10
+      },
+      {
+        "id": "D03",
+        "x_mm": -22,
+        "y_mm": -37,
+        "top": 2,
+        "yaw_deg": -15
+      },
+      {
+        "id": "D04",
+        "x_mm": 11,
+        "y_mm": -55,
+        "top": 6,
+        "yaw_deg": -22
+      },
+      {
+        "id": "D05",
+        "x_mm": 12,
+        "y_mm": -20,
+        "top": 6,
+        "yaw_deg": -14
+      },
+      {
+        "id": "D06",
+        "x_mm": -3,
+        "y_mm": 7,
+        "top": 3,
+        "yaw_deg": 45
+      },
+      {
+        "id": "D07",
+        "x_mm": -14,
+        "y_mm": 70,
+        "top": 3,
+        "yaw_deg": 52
+      },
+      {
+        "id": "D08",
+        "x_mm": -1,
+        "y_mm": 97,
+        "top": 4,
+        "yaw_deg": 7
+      },
+      {
+        "id": "D09",
+        "x_mm": 14,
+        "y_mm": 48,
+        "top": 6,
+        "yaw_deg": 16
+      },
+      {
+        "id": "D10",
+        "x_mm": 26,
+        "y_mm": 76,
+        "top": 1,
+        "yaw_deg": 8
+      },
+      {
+        "id": "D11",
+        "x_mm": 23,
+        "y_mm": 105,
+        "top": 2,
+        "yaw_deg": -3
+      },
+      {
+        "id": "D12",
+        "x_mm": 44,
+        "y_mm": 28,
+        "top": 2,
+        "yaw_deg": 33
+      }
+    ]
+  }
+}

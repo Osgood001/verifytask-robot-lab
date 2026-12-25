@@ -1,0 +1,8 @@
+name = "robot-verifytask"
+pages_build_output_dir = "./public"
+compatibility_date = "2025-10-01"
+
+[[durable_objects.bindings]]
+name = "LAB"
+class_name = "RobotRoom"
+script_name = "verifytask-robot-link"

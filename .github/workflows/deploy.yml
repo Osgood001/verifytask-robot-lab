@@ -1,0 +1,119 @@
+name: Deploy to Cloudflare (main)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Build & Deploy Cloudflare Worker + Pages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Cloudflare Secrets
+        id: check
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FP_JSON: ${{ secrets.ROBOT_FINGERPRINTS_JSON }}
+          KEYS_JSON: ${{ secrets.ROBOT_API_KEYS_JSON }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCT" ] || [ -z "$FP_JSON" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Cloudflare deploy — configure CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, ROBOT_FINGERPRINTS_JSON, and ROBOT_API_KEYS_JSON in Repository Secrets to enable automatic deployment on merge to main."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Edge Bundle
+        if: steps.check.outputs.ready == 'true'
+        env:
+          ROBOT_FINGERPRINTS_JSON: ${{ secrets.ROBOT_FINGERPRINTS_JSON }}
+          ROBOT_API_KEYS_JSON: ${{ secrets.ROBOT_API_KEYS_JSON }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, shutil
+          from pathlib import Path
+
+          root = Path('twin')
+          pages = root / 'cloud/pages'
+          public = pages / 'public'
+          if public.exists():
+              shutil.rmtree(public)
+          public.mkdir(parents=True)
+
+          def put_static(rel_path, src):
+              dst = public / 'static' / rel_path
+              dst.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(src, dst)
+
+          def short_hash(p): return hashlib.sha256(p.read_bytes()).hexdigest()[:8]
+          html = (root / 'ui/lab.html').read_text(encoding='utf-8')
+          html = (html
+                  .replace('/lab.css', f"/lab.css?v={short_hash(root/'ui/lab.css')}")
+                  .replace('/lab.js', f"/lab.js?v={short_hash(root/'ui/lab.js')}")
+                  .replace('/feed.js', f"/feed.js?v={short_hash(root/'ui/feed.js')}"))
+          (public / 'static').mkdir(parents=True, exist_ok=True)
+          (public / 'static/index.html').write_text(html, encoding='utf-8')
+          for name, src in [
+              ('lab.css', root / 'ui/lab.css'),
+              ('lab.js', root / 'ui/lab.js'),
+              ('feed.js', root / 'ui/feed.js'),
+              ('scene.png', root / 'output/scene.png'),
+              ('regrip_playback.json', root / 'output/regrip_playback.json'),
+              ('real_scene_layout.json', root / 'output/real_scene_layout.json'),
+          ]:
+              put_static(name, src)
+
+          for rel in [
+              'ui/build/three.module.min.js',
+              'ui/examples/jsm/controls/OrbitControls.js',
+              'ui/examples/jsm/RoundedBoxGeometry.js',
+              'ui/LICENSE',
+          ]:
+              src = root / rel
+              if src.is_file():
+                  dst = public / rel
+                  dst.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copyfile(src, dst)
+
+          fp = json.loads(os.environ['ROBOT_FINGERPRINTS_JSON'])
+          api_keys = json.loads(os.environ.get('ROBOT_API_KEYS_JSON') or '[]')
+          worker = ((pages / 'entry.js').read_text()
+                    .replace('__FINGERPRINTS__', json.dumps(fp))
+                    .replace('__API_KEYS__', json.dumps(api_keys)))
+          (public / '_worker.js').write_text(worker)
+          (public / '_routes.json').write_text(json.dumps({'version': 1, 'include': ['/*'], 'exclude': []}))
+          print('Built edge bundle successfully.')
+          PY
+
+      - name: Deploy Worker (verifytask-robot-link)
+        if: steps.check.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: twin/cloud/link
+        run: npx wrangler@4 deploy
+
+      - name: Deploy Pages (robot-verifytask)
+        if: steps.check.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: twin/cloud/pages
+        run: npx wrangler@4 pages deploy public --project-name robot-verifytask --branch main --commit-dirty=true

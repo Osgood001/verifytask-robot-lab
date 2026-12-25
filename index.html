@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UR5 Robot Lab</title><style>
+*{box-sizing:border-box}body{margin:0;background:#10151d;color:#e9edf5;font:15px -apple-system,BlinkMacSystemFont,Arial}header{padding:22px 32px;border-bottom:1px solid #293441;display:flex;justify-content:space-between;align-items:center}h1{font-size:22px;margin:0}main{padding:24px 32px;display:grid;grid-template-columns:1.5fr 1fr;gap:20px}.panel{background:#19222e;border:1px solid #2d3948;border-radius:12px;padding:20px}h2{font-size:17px;margin:0 0 18px}.camera-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.camera-head h2{margin:0}.camera-head small{font-size:13px;color:#9eacbd;font-weight:400;margin-left:6px}.camera-head button{font-size:13px;padding:7px 10px}.view{width:100%;aspect-ratio:16/9;position:relative;background:#0c1119;border:1px solid #344357;border-radius:8px;display:grid;place-items:center;overflow:hidden;color:#9eacbd}.view img{position:absolute;width:100%;height:100%;object-fit:contain}.view:fullscreen{background:#000}.view [hidden]{display:none}input,button{border:1px solid #40536a;background:#222f40;color:#e9edf5;padding:10px;border-radius:6px}input{width:70%}button{cursor:pointer}button:hover:not(:disabled){background:#33485d}button:disabled{opacity:.38;cursor:not-allowed}.primary{background:#265d50;border-color:#68c3aa}.operation{border-top:1px solid #344357;margin-top:20px;padding-top:20px}.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:15px 0}.steps button{font-size:17px;padding:13px 7px}.control-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.operator{font-size:13px;color:#d5c6a3;line-height:1.7}.operator input{width:auto;margin-right:6px;vertical-align:middle}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}.metric{background:#111a24;padding:15px;border-radius:8px;color:#a6b7ca}.metric b{display:block;color:#6ce5c3;font-size:24px;font-variant-numeric:tabular-nums;margin:6px 0}.joint{display:flex;align-items:center;gap:12px;margin:12px 0}.joint span{width:40px}.bar{flex:1;background:#0e1722;height:8px;border-radius:5px;overflow:hidden}.bar div{background:#53b8ec;height:8px}.joint strong{width:78px;text-align:right;font-variant-numeric:tabular-nums}.ok{color:#6ce5c3}.warn{color:#ffce75}.muted{color:#9eacbd;font-size:13px;line-height:1.6}.badge{border:1px solid #40536a;border-radius:20px;padding:8px 14px}#plan{font-size:19px;margin:12px 0}@media(max-width:850px){main{grid-template-columns:1fr;padding:16px}}
+.view{aspect-ratio:4/3;cursor:crosshair}.view #depth-frame,.view.depth #camera-frame{display:none}.view.depth #depth-frame:not([hidden]){display:block}#point{position:absolute;width:15px;height:15px;border:2px solid white;box-shadow:0 0 0 2px #071421;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}.view:has(#camera-frame[hidden]) #point{display:none}#range{color:#82eace}.camera-head{flex-wrap:wrap;gap:7px}.view:fullscreen #point{display:none}
+</style><header><h1>UR5 / Robot Lab 工作台</h1><a href="https://robot.verifytask.cn/" target="_blank" rel="noopener" style="color:#94e9db;font-weight:600">云端工作台 ↗</a> <a href="http://127.0.0.1:8766/" target="_blank" rel="noopener" style="font-weight:600;color:#72e6c4;background:#11362e;border:1px solid #31745e;border-radius:8px;text-decoration:none;padding:10px 14px">进入数字孪生仿真 ↗</a><div id="status" class="badge">正在连接…</div></header><main><section class="panel"><div class="camera-head"><h2>现场视频 <small>RealSense D455</small></h2><div><button id="depthMode" type="button">显示深度</button> <button id="watch" type="button">暂停预览</button> <button id="expand" type="button">放大</button></div></div><div class="view" id="video"><span id="camera-empty">等待视频连接…</span><img id="camera-frame" alt="D455 彩色画面" hidden><img id="depth-frame" alt="对齐深度" hidden><i id="point" hidden></i></div><p id="camera-status" class="muted">正在查询 Windows 相机</p><div class="camera-head"><strong id="range">等待深度数据</strong><button type="button" id="center">回到中心</button></div>
+<p class="muted">点画面查看相邻采样点的相机 Z 深度。暖色近、蓝色远，黑色为无效值。色标范围 0.20–3 m，近处色阶更细。未标定到机械臂基座。</p><div class="operation"><h2>真机单步控制 · 基座 Z</h2><label class="operator"><input type="checkbox" id="confirm">我在现场，确认基座 +Z 朝上、运动范围畅通、人员远离风险区，物理急停可用。</label><div class="control-row" style="margin-top:12px"><button id="arm" class="primary" onclick="arm()">启用操作</button><button id="lock" onclick="disarm()">锁定后续操作</button><span id="armed" class="muted">未启用</span></div><div class="steps"><button data-mm="5" onclick="move(5)">↓ 5 mm</button><button data-mm="10" onclick="move(10)">↓ 10 mm</button><button data-mm="30" onclick="move(30)">↓ 30 mm</button><button data-mm="60" onclick="move(60)">↓ 60 mm</button></div><div id="plan">等待操作</div><div id="result" class="muted"></div><p class="muted">10 mm/s，单次最多 60 mm。每次启用最多累计下移 60 mm，120 秒超时。运动中禁止再次发送。紧急情况使用现场物理急停；软件锁定只阻止后续命令。</p></div></section><section class="panel"><h2>实时末端位姿 · 基座坐标</h2><div class="metrics"><div class="metric">X (mm)<b id="x">—</b></div><div class="metric">Y (mm)<b id="y">—</b></div><div class="metric">Z (mm)<b id="z">—</b></div></div><div id="flags" class="muted">等待状态</div><h2 style="margin-top:24px">六轴关节 · 实时角度</h2><div id="joints"></div><h2 style="margin-top:24px">数字 I/O</h2><div id="io">—</div><p id="time" class="muted"></p></section></main><script>
+const token='__CONTROL_TOKEN__';let s={},pending=false,notice='';async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Control-Token':token},body:JSON.stringify(body)});const result=await r.json();if(!r.ok)throw Error(result.error||'请求失败');return result}async function arm(){if(!el('confirm').checked)return;try{notice='';await post('/arm',{confirmed:true});await update()}catch(e){notice=e.message;renderControls()}}async function disarm(){try{await post('/disarm',{});el('confirm').checked=false;notice='';await update()}catch(e){notice=e.message;renderControls()}}async function move(mm){if(pending||!s.live||!s.control?.armed||s.control.busy||!el('confirm').checked)return;pending=true;notice='';renderControls();try{await post('/move',{distance_mm:mm,stamp_us:s.stamp_us,request_id:crypto.randomUUID()});await update()}catch(e){notice=e.message}finally{pending=false;renderControls()}}function renderControls(){const c=s.control||{};const checked=el('confirm').checked;el('arm').disabled=!checked||!s.live||!c.ready||c.busy||c.armed;el('lock').disabled=!c.armed&&!c.busy;el('armed').textContent=c.armed?'已启用 · 剩余 '+c.remaining_mm+' mm':'未启用';el('armed').className=c.armed?'ok':'muted';document.querySelectorAll('[data-mm]').forEach(b=>{const mm=Number(b.dataset.mm);b.disabled=pending||!checked||!s.live||!c.ready||!c.armed||c.busy||mm>c.remaining_mm;b.title=s.pose?'目标 Z '+(s.pose[2]*1000-mm).toFixed(2)+' mm':''});el('plan').textContent=notice||c.message||'等待状态';el('plan').className=notice?'warn':c.busy?'warn':'ok';el('result').textContent=c.result?'实测 ΔZ '+c.result.delta_xyz_mm[2]+' mm / 末端 Z '+c.result.final_xyz_mm[2]+' mm':''}el('confirm').addEventListener('change',()=>{if(!el('confirm').checked&&s.control?.armed){disarm()}renderControls()});function el(id){return document.getElementById(id)}let frameStamp=0, watching=true, frameTime=0, loading=false, lastState=0;
+const pic=el('camera-frame'),dep=el('depth-frame');
+let grid=null,pick=null,meta=null,blobURLs=[];
+const area=el('video');
+function showGap(msg){
+  pic.hidden=dep.hidden=true;
+  el('camera-empty').hidden=false;el('camera-empty').textContent=msg;
+  el('camera-status').textContent=msg;
+  el('range').textContent='等待有效深度帧';
+  grid=meta=null;frameTime=frameStamp=0;
+}
+function range(){
+  if(!meta||!grid)return;
+  const value=pick?grid.getUint16((pick[1]*80+pick[0])*2):meta.center_mm;
+  const where=pick?'像素 ('+(pick[0]*8+4)+', '+(pick[1]*8+4)+')':'画面中心';
+  el('range').textContent=where+(value?' · 深度 '+value+' mm':' · 无有效深度')+'　/　有效像素 '+meta.valid_pct+'%';
+  el('point').hidden=!pick;
+  if(pick){
+    el('point').style.left=(pick[0]+.5)/80*100+'%';el('point').style.top=(pick[1]+.5)/60*100+'%';
+  }
+}
+el('watch').onclick=()=>{
+  watching=!watching;el('watch').textContent=watching?'暂停预览':'继续预览';
+  showGap(watching?'正在连接…':'已暂停预览');
+};
+el('expand').onclick=async()=>{try{await area.requestFullscreen()}catch{area.scrollIntoView({block:'center'})}};
+el('depthMode').onclick=()=>{
+  area.classList.toggle('depth');
+  el('depthMode').textContent=area.classList.contains('depth')?'显示彩色':'显示深度';
+};
+area.onclick=e=>{
+  if(!grid)return;
+  const r=area.getBoundingClientRect(),w=Math.min(r.width,r.height*4/3),h=w*.75;
+  const x=(e.clientX-r.left-(r.width-w)/2)/w,y=(e.clientY-r.top-(r.height-h)/2)/h;
+  if(x<0||x>=1||y<0||y>=1)return;
+  pick=[Math.floor(x*80),Math.floor(y*60)];range();
+};
+el('center').onclick=()=>{pick=null;range()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)showGap('预览待机')});
+async function updateCamera(){
+  const c=s.camera||{};
+  if(!watching||document.hidden)return;
+  if(!c.live){showGap(c.status||'等待连接…');return}
+  if(loading||c.received===frameStamp)return;
+  loading=true;frameStamp=c.received;
+  let urls=[];
+  try{
+    const res=await fetch('/rgbd',{cache:'no-store',signal:AbortSignal.timeout(2400)});
+    if(!res.ok)throw Error();
+    const bytes=await res.arrayBuffer(),head=new DataView(bytes);
+    const i=12+head.getUint32(0),j=i+head.getUint32(4),k=j+head.getUint32(8);
+    const data=JSON.parse(new TextDecoder().decode(bytes.slice(12,i)));
+    if(k+9600!==bytes.byteLength||Math.abs(Date.now()-data.captured_at*1000)>3000)throw Error();
+    urls=[bytes.slice(i,j),bytes.slice(j,k)].map(b=>URL.createObjectURL(new Blob([b],{type:'image/jpeg'})));
+    const frames=urls.map(src=>{const img=new Image();img.src=src;return img});
+    await Promise.all(frames.map(im=>im.decode()));
+    if(!watching||document.hidden||!s.camera?.live||performance.now()-lastState>1700)return;
+    pic.src=urls[0];dep.src=urls[1];
+    blobURLs.forEach(v=>URL.revokeObjectURL(v));blobURLs=urls;urls=[];
+    meta=data;grid=new DataView(bytes,k,9600);
+    frameTime=performance.now();pic.hidden=dep.hidden=false;
+    el('camera-empty').hidden=true;
+    el('camera-status').textContent='RealSense D455 · 640 × 480 · 共享只读 · '+new Date(meta.captured_at*1000).toLocaleTimeString('zh-CN',{hour12:false});
+    range();
+  }catch{showGap('等待 D455 重新连接…')}
+  finally{urls.forEach(v=>URL.revokeObjectURL(v));loading=false}
+}
+setInterval(()=>{if(frameTime&&performance.now()-frameTime>2200)showGap('画面过期，等待新帧')},250);
+
+async function update(){try{s=await (await fetch('/state',{cache:'no-store',headers:watching&&!document.hidden?{'X-RGBD-Preview':'1'}:{}})).json();lastState=performance.now();el('status').textContent=s.live?'●  实时连接':'●  数据等待 / 断开';el('status').className='badge '+(s.live?'ok':'warn');renderControls();updateCamera();if(!s.pose)return;['x','y','z'].forEach((k,i)=>el(k).textContent=(s.pose[i]*1000).toFixed(2));el('flags').textContent='电源 '+(s.powered?'ON':'OFF')+'　使能 '+(s.enabled?'ON':'OFF')+'　程序 '+(s.running?'运行':'停止')+'　安全模式 '+(s.safety_mode===1?'NORMAL':s.safety_mode)+'　急停 '+(s.emergency?'触发':'未触发');el('joints').innerHTML=s.joint_deg.map((v,i)=>'<div class="joint"><span>J'+(i+1)+'</span><div class="bar"><div style="width:'+Math.min(100,Math.abs(v)/360*100)+'%"></div></div><strong>'+v.toFixed(2)+'°</strong></div>').join('');el('io').textContent='输入 '+s.digital_in+'　输出 '+s.digital_out;el('time').textContent=s.received_at;}catch{s.live=false;s.camera={};showGap('连接中断');el('status').textContent='数据断开';renderControls()}}setInterval(update,250);update()
+</script></html>

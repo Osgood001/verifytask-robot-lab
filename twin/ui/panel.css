@@ -1,0 +1,32 @@
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(362px,31vw,480px);grid-template-rows:auto 1fr;gap:14px;align-items:start;position:relative}
+#field{grid-area:1/2;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#121c26}
+.stage{grid-area:1/1/3/2;position:sticky;top:12px;min-width:0}
+aside{grid-area:2/2;min-width:0;width:100%;padding:16px}
+#view{min-height:max(393px,calc(100dvh - 374px))}
+.mirror #view{min-height:max(440px,calc(100dvh - 210px))}
+.viewport{aspect-ratio:4/3;background:#080e14;position:relative}
+#photo{display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+.camera-label,#expandCam{position:absolute;top:10px;background:#0c1219df;border:1px solid #ffffff26;border-radius:7px;padding:6px 10px;color:#ffcd85;font-size:12px}
+.camera-label{left:10px;display:flex;gap:6px;align-items:center}.camera-label:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+#field[data-live=yes] .camera-label{color:var(--mint)}#expandCam{right:10px;color:white;font-size:16px;line-height:16px}
+.source,.switchTip{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.source{padding:13px 15px 5px}.source strong,.source span{display:block}.source span{font-size:12px;margin-top:5px;color:#9eb0c3}
+#health{margin:4px 15px 13px;color:var(--amber);font-size:12px}#field[data-live=yes] #health{color:var(--mint)}
+#watch,.switchTip button{font-size:12px;white-space:nowrap;padding:7px 10px}.switchTip{color:#b3c5d9;font-size:12px;margin:0 0 13px}.switchTip button{color:var(--mint);border-color:#326353}
+body:not(.mirror) .switchTip{display:none}
+#field:fullscreen,#field.zoom{display:flex;flex-direction:column;background:#0c1219}#field:fullscreen .viewport,#field.zoom .viewport{flex:1;aspect-ratio:auto}#field.zoom{position:fixed;inset:0;z-index:100}
+.mirror .tabs{display:none}.mirror .numbers,.mirror #loads{display:none}.mirror #tcp{margin:12px 0}
+#result{font-size:13px}.tabs button{padding:8px 6px}
+@media(max-width:1130px){#scene-label{top:54px}#views{top:10px}.view-note{display:none}}
+@media(max-width:860px){
+main{display:flex;flex-direction:column;gap:12px;padding:10px 3vw;align-items:stretch}.stage{position:static;margin:0}
+#field{order:-1}#view,.mirror #view{min-height:clamp(330px,48dvh,450px)}.brand{width:100%}
+header{padding:12px 3vw;gap:9px}.board-link{font-size:12px;padding:8px}.source{padding:9px 12px 3px}#health{margin:3px 12px 10px}
+.viewport{max-height:36dvh;margin:auto;width:100%;aspect-ratio:4/3}.modes button{font-size:12px;padding:7px}.tabs{justify-content:space-between}
+#field:fullscreen .viewport,#field.zoom .viewport{max-height:none}.joints{grid-template-columns:repeat(3,1fr);row-gap:10px}
+#views button{font-size:12px}.strip b{font-size:11px;width:41px}.strip button,.strip select{padding:6px;font-size:11px}
+}
+@media(max-width:390px){aside{padding:12px}.tabs button{padding:6px 3px;font-size:11px}.board-link{font-size:11px}.modes{gap:1px}.modes button{padding:7px 4px}}
+
+
+.camTools{display:flex;gap:6px}.camTools button{font-size:12px;padding:7px 10px}#switchCamera{color:var(--mint)}.source span{font-size:11px}@media(max-width:400px){.camTools button,#watch{padding:5px}.source{padding:10px}.source span{font-size:10px}}

@@ -1,0 +1,49 @@
+# Secrets & credentials (NEVER commit!)
+API_KEYS_LOCAL.txt
+机器人网站登录.txt
+*.key
+*.pem
+.env
+.env.*
+
+# Runtime / lock / logs
+.motion.lock
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+
+# Heavy local archives, Isaac raw assets, captures & build outputs
+*.zip
+*.tgz
+*.tar.gz
+*.mp4
+*.usdc
+*.npz
+DiceRegrip/
+pre-a320/
+pre-d455/
+preview-check.jpg
+
+# Dependencies & Wrangler build artifacts
+node_modules/
+twin/node_modules/
+twin/packages/
+.wrangler/
+twin/cloud/pages/public/
+twin/cloud/pages/.wrangler/
+twin/cloud/link/.wrangler/
+
+# Lab observation photos & local verification screenshots
+twin/observation/
+twin/output/verify-*.png
+twin/output/live_d455_*
+twin/output/web-*.png
+twin/output/board*.png
+twin/output/view0.png
+twin/output/cycle-ui.png
+twin/output/board-ui.png
+twin/output/detail.png
+twin/output/node.tgz
+twin/assets/*.dae
+twin/assets/*.STL

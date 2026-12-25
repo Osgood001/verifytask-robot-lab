@@ -1,0 +1,58 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UR5 · 骰盅抓取实验室</title><link rel="stylesheet" href="/style.css">
+<style>
+#fullParams{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:8px}
+#fullParams label{font-size:11px;color:#b4c7d7}
+#fullParams input,#fullParams select{display:block;width:100%;background:#0d151e;margin-top:4px;padding:6px 8px;font:13px ui-monospace,monospace;color:#edf6ff}
+.badge-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:600;background:#143732;color:#6ae6c0;border:1px solid #26594e}
+.badge.warn{background:#3a241b;color:#ffb469;border-color:#6d3e24}
+.badge.info{background:#182b3d;color:#9fd3ff;border-color:#2a4864}
+</style>
+<script type="importmap">{"imports":{"three":"/ui/build/three.module.min.js"}}</script></head>
+<body><header><div class="brand"><svg width="32" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 30h25M8 29l3-12-5-7 11-6 9 9-5 4-6-6-3 2 5 5-2 11M20 19l3 4m5-9 3 4"/><circle cx="12" cy="18" r="3"/></svg><div><b>UR5 <em>/</em> 骰盅抓取实验室</b><small>CB3　·　MuJoCo 3.3.7　·　DICE V6</small></div></div><div class="modes"><button id="sim" class="active">抓取仿真</button><button id="live">真机姿态 · 只读</button></div><a class="board-link" href="/board" target="_blank" rel="noopener">旧画面标定 ↗</a></header>
+<main>
+<section class="stage"><div id="view"><div id="busy">加载 UR5 机械结构与场景…</div>
+<div id="scene-label"><small id="modeLabel">SIM　/　01</small><strong id="phase">基准实验</strong></div>
+<div id="views"><button id="orbit" class="active">全景</button><button id="detail">夹指</button><button id="top">俯视</button><button id="place">摆放</button><button id="full" title="全屏">⛶</button></div>
+<div id="legend"><span class="dot"></span> TCP 轨迹　<span class="amber">●</span> 盖子位置待实测</div>
+<div class="view-note">拖动旋转　滚轮缩放　右键平移</div></div>
+<div class="transport">
+<div class="strip"><button id="play" class="accent">▶　播放</button><button id="reset" title="回到起点">↺</button><b id="clock"></b><input id="seek" type="range" min="0" max="8.64" step=".02" value="6.1" aria-label="仿真时间"><select id="speed" aria-label="速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1.0×</option><option value="2">2.0×</option></select></div>
+<div id="chartBox"><canvas id="plot"></canvas><div class="chart-label"><span>━　盖底高度 mm</span>　<span class="amber">━　单指法向力 N</span></div></div>
+<div id="steps"></div></div>
+<div class="joints" id="joints"></div></section>
+<aside><div id="result" aria-live="polite"></div>
+<div class="numbers"><div>盖底高度<b id="dz"></b></div><div>指间距<b id="gap"></b></div><div>左 / 右指力<b id="force"></b></div></div>
+<div id="tcp"></div><div id="loads"></div>
+<div class="modes tabs"><button id="cycleTab">全流程仿真</button><button id="paramTab" class="active">试验参数</button><button id="casesTab">对照试验</button><button id="calTab">模型来源</button></div>
+<div id="cyclesPanel" hidden>
+<p class="hint">抓→摇→放→开盖全流程物理仿真 · 实时检测捏力安全、防散落与骰子翻滚点数。</p>
+<form id="fullForm">
+<div id="fullParams">
+<label>托盘结构<select id="fc-guide" name="guide"><option value="true" selected>定位槽</option><option value="false">原平口</option></select></label>
+<label>摇晃方向<select id="fc-axis" name="axis"><option value="0" selected>X 轴</option><option value="1">Y 轴</option></select></label>
+<label>振幅 · mm<input id="fc-amp" name="amp" type="number" min="4" max="18" step="0.5" value="10" required></label>
+<label>频率 · Hz<input id="fc-hz" name="hz" type="number" min="2" max="5" step="0.1" value="3.6" required></label>
+<label>闭合目标 · mm<input id="fc-close" name="close" type="number" min="70" max="96" step="1" value="86" required></label>
+<label>捏力上限 · N<input id="fc-max_force" name="max_force" type="number" min="4" max="20" step="0.5" value="12" required></label>
+<label>摩擦系数<input id="fc-friction" name="friction" type="number" min="0.2" max="1.1" step="0.01" value="0.67" required></label>
+<label>盖子质量 · g<input id="fc-mass" name="mass" type="number" min="15" max="80" step="1" value="36" required></label>
+<label>托盘偏心 · mm<input id="fc-offset_mm" name="offset_mm" type="number" min="-8" max="8" step="0.5" value="0" required></label>
+</div>
+<div class="actions"><button class="accent" id="runFull" type="submit">运行完整流程仿真（抓→摇→放→开盖）</button></div>
+</form>
+<div id="cycleBadges" class="badge-row"></div>
+<p id="cycleReport"></p>
+<div id="episodeList"></div>
+<p class="hint">平口对应原模型；定位槽为假设结构。开盖后移开盖子展示盘内骰子点数与翻滚角。</p>
+<button id="seeThrough">透视盖内</button> <button id="saveCycle">导出本轮数据</button>
+<p class="hint" style="margin-top:8px">4800 Hz 离线参考基准（DiceRegrip 67,200 步）：夹壳盖盅 → 换抓底托 → 抬升 30 mm 横摇 46 mm → 放回桌面 → 夹壳揭盖，指力 6.5–12.1 N，滑移 &lt; 0.12 mm，骰子翻面 2 → 4。</p>
+</div><div id="parameters"><div class="hint">点击「摆放」后点选台面，再运行仿真。XYZ 以基座为原点，台面暂取 Z = 0。</div>
+<form id="form"><div id="params"></div><div class="actions"><button class="accent" id="run" type="submit">运行物理仿真</button><button id="restore" type="button">基准</button><button id="export" type="button">导出</button></div></form>
+<p class="hint" id="summary"></p></div>
+<div id="cases" hidden><p class="hint">点击任一行，以对应参数重新仿真。半步长验证记录单独保留。</p><div id="caseList"></div></div>
+<div id="cal" hidden><h3>UR5 · 出厂运动学</h3><div id="errors"></div><p>残差比较关节计算值与控制器报告值，仅验证运动学实现。实物定位精度需要外部量具验证。</p><h3>场景 · 待标定</h3><p>Universal Robots UR5 / CB3。连杆来自 ROS-Industrial，已用 4 件现场夹指 CAD。夹爪本体、指尖安装变换、开度及力学参数为估计。相机支架尚未配准，未加入碰撞体。</p><p>D455 的深度已对齐到彩色帧。相机到基座的变换、台面与物体位置仍待实测。禁止用仿真坐标驱动实物。</p><h3>骰盅 · dice V6</h3><div id="dice"></div><div id="inertia"></div><p>壳体按刚体分段建模，暂不包含弹性失稳。拟合参数不能代替实测材料与抓取力。</p><a href="/report" target="_blank" rel="noopener">模型与验证说明 ↗</a></div>
+</aside></main>
+<footer><span id="fresh">正在载入…</span><span>本机运行　/　无真机指令出口</span></footer>
+<script type="module" src="/app.js"></script></body></html>

@@ -1,0 +1,141 @@
+name: CI (Performance, Safety & Lint)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  ci:
+    name: Performance, Safety & Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Secret & Credential Leak Check
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, sys
+          from pathlib import Path
+
+          files = subprocess.check_output(['git', 'ls-files'], text=True).splitlines()
+          forbidden_names = ('API_KEYS_LOCAL.txt', '机器人网站登录.txt', '.env')
+          key_re = re.compile(r'rvt_[0-9a-f]{8}_[A-Za-z0-9_-]{16,}')
+          pem_re = re.compile(r'-----BEGIN (?:OPENSSH |RSA |EC )?PRIVATE KEY-----')
+          errors = []
+          for f in files:
+              p = Path(f)
+              if p.name in forbidden_names:
+                  errors.append(f'Forbidden credential file tracked: {f}')
+                  continue
+              if not p.is_file() or p.stat().st_size > 2_000_000:
+                  continue
+              try:
+                  txt = p.read_text(encoding='utf-8', errors='ignore')
+              except Exception:
+                  continue
+              if key_re.search(txt):
+                  errors.append(f'Potential raw API key (rvt_...) found in {f}')
+              if pem_re.search(txt):
+                  errors.append(f'Private key material found in {f}')
+          if errors:
+              print('\n'.join(errors), file=sys.stderr)
+              sys.exit(1)
+          print(f'Secret scan passed across {len(files)} tracked files.')
+          PY
+
+      - name: Performance & Edge Bundle Size Budget
+        run: |
+          python3 - <<'PY'
+          import subprocess, sys
+          from pathlib import Path
+
+          files = subprocess.check_output(['git', 'ls-files'], text=True).splitlines()
+          errors = []
+          banned_ext = {'.mp4', '.mov', '.avi', '.dae', '.usdc', '.npz', '.zip', '.tgz'}
+          for f in files:
+              p = Path(f)
+              if not p.is_file():
+                  continue
+              sz = p.stat().st_size
+              if p.suffix.lower() in banned_ext:
+                  errors.append(f'Heavy/banned asset committed: {f} ({sz/1024:.1f} KB)')
+              if sz > 1_500_000:
+                  errors.append(f'File exceeds 1.5 MB limit: {f} ({sz/1024/1024:.2f} MB)')
+
+          edge_files = [
+              'twin/ui/lab.html',
+              'twin/ui/lab.css',
+              'twin/ui/lab.js',
+              'twin/ui/feed.js',
+              'twin/output/scene.png',
+              'twin/output/regrip_playback.json',
+              'twin/output/real_scene_layout.json',
+              'twin/ui/build/three.module.min.js',
+              'twin/ui/examples/jsm/controls/OrbitControls.js',
+              'twin/ui/examples/jsm/RoundedBoxGeometry.js',
+          ]
+          total_edge = 0
+          for ef in edge_files:
+              p = Path(ef)
+              if not p.is_file():
+                  errors.append(f'Missing required edge asset: {ef}')
+                  continue
+              sz = p.stat().st_size
+              total_edge += sz
+              print(f'  edge asset: {ef:48s} {sz/1024:7.1f} KB')
+
+          playback = Path('twin/output/regrip_playback.json')
+          if playback.is_file() and playback.stat().st_size > 150_000:
+              errors.append(f'regrip_playback.json exceeds 150 KB budget ({playback.stat().st_size/1024:.1f} KB)')
+
+          print(f'Total edge bundle raw size: {total_edge/1024:.1f} KB (budget: 1600.0 KB)')
+          if total_edge > 1_600_000:
+              errors.append(f'Total edge bundle exceeds 1.6 MB budget ({total_edge/1024/1024:.2f} MB)')
+
+          if errors:
+              print('\nPERFORMANCE BUDGET FAILED:\n' + '\n'.join(errors), file=sys.stderr)
+              sys.exit(1)
+          print('Performance & bundle budget PASSED.')
+          PY
+
+      - name: Python Syntax Check
+        run: |
+          python3 - <<'PY'
+          import py_compile, subprocess, sys
+          files = [f for f in subprocess.check_output(['git', 'ls-files'], text=True).splitlines() if f.endswith('.py')]
+          for f in files:
+              py_compile.compile(f, doraise=True)
+          print(f'Python syntax OK ({len(files)} files).')
+          PY
+
+      - name: JavaScript Syntax Check
+        run: |
+          for f in twin/ui/lab.js twin/ui/feed.js twin/cloud/link/broker.js twin/cloud/link/live.js; do
+            node --check "$f"
+          done
+          # entry.js has template placeholders __FINGERPRINTS__ / __API_KEYS__; validate with dummy JSON
+          node -e "
+            const fs = require('fs');
+            const src = fs.readFileSync('twin/cloud/pages/entry.js', 'utf8')
+              .replace('__FINGERPRINTS__', '{}')
+              .replace('__API_KEYS__', '[]');
+            fs.writeFileSync('/tmp/entry_check.mjs', src);
+          "
+          node --check /tmp/entry_check.mjs
+          echo "JavaScript syntax OK."
+
+      - name: Safety Gateway Self-Test (Geofence, Step Cap, Table Guard)
+        run: python3 twin/cloud/remote_gateway.py --self-test

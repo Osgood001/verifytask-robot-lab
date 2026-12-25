@@ -1,0 +1,52 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>相机平面标定 · UR5</title><link rel="stylesheet" href="/style.css">
+<style>
+header h2{font-size:19px}main{max-width:1550px;align-items:start}.board{flex:1;min-width:0}h1{font-size:23px;margin:0 0 12px}p{color:#a8b9ca;line-height:1.8}article,aside{padding:20px;border:1px solid var(--line);border-radius:12px;background:#131e29}#photo{width:100%;height:auto;display:block;border-radius:9px;cursor:crosshair;touch-action:none}#note{color:#ecc180;background:#372c20;border-radius:8px;padding:12px;line-height:1.65}.data{display:flex;gap:12px;flex-wrap:wrap}.data div{flex:1;min-width:105px;color:#acc1d1;font-size:13px}.data b{display:block;font-size:22px;color:#ddf6fb;margin-top:6px}.strip{flex-wrap:wrap}#pitch{width:100%;padding:0;accent-color:#64e7c6}#overlays input{display:inline;width:auto}label{cursor:pointer}#overlays label{margin:0 14px 0 0}#distance{font:26px ui-monospace,monospace;color:#6ae6c0}#calc{line-height:2;color:#c5dae9}h3{font-size:16px}a{text-decoration:none}#route{font-size:13px}.modes{display:inline-flex}.readout{padding-top:16px}#frameTime{margin-top:0}
+</style><header><h2>历史 GoPro　/　孔板</h2><a href="/">← 交互模拟器</a></header>
+<main><div class="board"><article><h1>工作台相对标定</h1><p id="frameTime">加载 8765 的预览样本…</p>
+<p id="legacy">此页只分析旧 GoPro 照片。D455 已更换视角，旧投影参数不适用。</p><canvas id="photo" width="1350" height="621"></canvas>
+<p id="overlays"><label><input id="dots" type="checkbox" checked> 青色拟合孔 / 橙色核验孔</label><label><input id="outline" type="checkbox" checked> 蓝盖与托盘轮廓</label></p>
+<div class="data"><div>共享拟合孔数<b id="count"></b></div><div>核验孔残差 · 中位<b id="error"></b></div><div>核验孔残差 · P95<b id="p95"></b></div><div>拟合中心距<b id="units"></b></div></div></article>
+<p>截取浏览器预览元素里的台面区域，未使用直接采集接口。显示的是带时间的静态样本。已遮罩排除散骰、盖子和托盘区域的非孔特征。图中蓝盖下缘被遮挡，轮廓来自投影拟合。孔板投影只适用于这一机位与这一平面。右侧散落的骰子未纳入碰撞场景。</p></div>
+<aside><div id="note">仅用于仿真校核。相机未配准到机械臂基座，无法由此确定真机抓取位置。</div>
+<h3>交互测距</h3><div class="modes"><button class="active" id="lid">盖底中心</button><button id="tray">托盘底中心</button><button id="reset">复原</button></div>
+<p>选择一个中心，在图中点击其台面投影。手动点选只影响本页读数。</p>
+<div id="distance"></div><p id="calc"></p>
+<label>假设孔距 <b id="unit"></b> mm<input type="range" id="pitch" min="20" max="40" step=".1" value="25"></label>
+<div class="strip"><button id="useLid"></button><button id="useTray"></button></div>
+<div class="readout" id="scale"></div><p id="uncertainty"></p>
+<p>两种尺度独立拟合。数字差异包含尺寸先验、镜头畸变、遮挡和高度假设的影响。核验孔从投影搜索半径 3 px 内的匹配点中选出，误差不能代表整块台面的绝对精度。</p></aside></main>
+<script type="module">
+const $=id=>document.getElementById(id),d=await(await fetch('/board.json')).json(),{stats:s,frame:f,roi}=d;
+$('frameTime').textContent='UR5 Robot Lab · 8765　/　'+d.timing.length+' 帧　/　'+new Date(d.timing[0].at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})+' 上海时间';
+$('count').textContent=s.count+' 个';$('error').textContent=s.heldMedian.toFixed(2)+' px';$('p95').textContent=s.held95.toFixed(2)+' px';$('units').textContent=s.spacing.toFixed(2)+' 孔距';
+const img=new Image();img.src='/board.png';await img.decode();
+const c=$('photo'),g=c.getContext('2d'),keys=['lid','tray'],colors=['#6dfbd0','#ffca6a'];
+let selected=0,points=structuredClone(f.center),manual=false;
+function plane([x,y]){
+ const [fx,k]=f.fit.slice(6);let a=(x-480)/fx,b=(y-270)/fx,A=a,B=b;
+ for(let i=0;i<10;i++){const z=1+k*(A*A+B*B);A=a/z;B=b/z}
+ const v=[0,1,2].map(i=>A*f.cameraToBoard[0][i]+B*f.cameraToBoard[1][i]+f.cameraToBoard[2][i]);
+ const o=f.cameraCenter;return [0,1].map(i=>o[i]-v[i]*o[2]/v[2])
+}
+function draw(){
+ g.setTransform(3,0,0,3,-3*roi[0],-3*roi[1]);g.drawImage(img,roi[0],roi[1]);
+ function path(a,color,closed){g.beginPath();for(let p of a)g.lineTo(...p);if(closed)g.closePath();g.lineWidth=.85;g.strokeStyle=color;g.stroke()}
+ if($('dots').checked)f.board.forEach(([x,y],i)=>{g.beginPath();g.arc(x,y,2,0,Math.PI*2);g.strokeStyle=colors[+f.test[i]];g.lineWidth=.65;g.stroke()});
+ if($('outline').checked)keys.forEach((k,i)=>path(f[k],colors[i],true));
+ g.setLineDash([2,2]);path(points,'#fff',false);g.setLineDash([]);
+ points.forEach(([x,y],i)=>{g.strokeStyle=colors[i];g.beginPath();g.arc(x,y,i===selected?5:3,0,Math.PI*2);g.stroke();path([[x-6,y],[x+6,y]],colors[i]);path([[x,y-6],[x,y+6]],colors[i])});
+ const a=plane(points[0]),b=plane(points[1]),p=+$('pitch').value,D=manual?Math.hypot(a[0]-b[0],a[1]-b[1]):s.spacing;
+ $('distance').textContent=D.toFixed(2)+' 孔距';$('unit').textContent=p.toFixed(1);
+ $('calc').textContent=(manual?'点选结果':'七帧中位值')+' · 按所选孔距约 '+(D*p).toFixed(1)+' mm';
+ $('scale').textContent='单帧独立拟合得到 '+s.independent[0].toFixed(2)+'–'+s.independent[1].toFixed(2)+' 个孔距。两种尺寸先验相差 '+(100*(s.lidPitch/s.trayPitch-1)).toFixed(1)+'%。';
+ $('uncertainty').textContent='盖子和盘的外轮廓若沿用旧模型，接地不重叠至少需要约 102.3 mm。'+(D*p<102.3?'当前换算会导致模型相交。':'两者不相交也无法证明尺度正确。');
+}
+for(let j=0;j<2;j++)$(keys[j]).onclick=()=>{selected=j;keys.forEach((a,i)=>$(a).classList.toggle('active',i===j));draw()};
+for(const [id,pitch,label] of [['useLid',s.lidPitch,'盖'],['useTray',s.trayPitch,'盘']]){
+ $(id).textContent=label+'估计 '+pitch.toFixed(1);$(id).onclick=()=>{$('pitch').value=pitch.toFixed(1);draw()}
+}
+c.addEventListener('click',e=>{points[selected]=[roi[0]+e.offsetX/c.clientWidth*roi[2],roi[1]+e.offsetY/c.clientHeight*roi[3]];manual=true;draw()});
+$('reset').onclick=()=>{points=structuredClone(f.center);manual=false;$('pitch').value=25;draw()};
+for(let id of ['dots','outline','pitch'])$(id).oninput=draw;
+draw();document.body.dataset.ready='yes';</script></html>
