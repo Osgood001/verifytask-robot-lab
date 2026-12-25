@@ -109,20 +109,47 @@
           <div id="leaseInfo" class="status-box">填入 Key 并申请 10 分钟独占时段后即可实时点动机械臂。</div>
 
           <div class="jog-header">
-            <span>交互式点动（3D 电子围栏防撞保护）</span>
-            <select id="stepMm" aria-label="单步步长">
-              <option value="5">步长 5 mm</option>
-              <option value="10" selected>步长 10 mm</option>
-              <option value="20">步长 20 mm</option>
+            <select id="ctrlSpace" aria-label="控制空间">
+              <option value="cart" selected>笛卡尔 6-DOF (XYZ+姿态)</option>
+              <option value="joint">六轴关节 (J1–J6)</option>
+            </select>
+            <select id="stepMm" aria-label="步长">
+              <option value="5">5 mm / 5°</option>
+              <option value="10" selected>10 mm / 10°</option>
+              <option value="15">15 mm / 15°</option>
             </select>
           </div>
-          <div class="jog-grid">
-            <button class="jog" data-axis="x" data-dir="-1" type="button" disabled>-X 后退</button>
-            <button class="jog" data-axis="x" data-dir="1" type="button" disabled>+X 前进</button>
-            <button class="jog" data-axis="y" data-dir="-1" type="button" disabled>-Y 左移</button>
-            <button class="jog" data-axis="y" data-dir="1" type="button" disabled>+Y 右移</button>
-            <button class="jog" data-axis="z" data-dir="1" type="button" disabled>+Z 上升</button>
-            <button class="jog" data-axis="z" data-dir="-1" type="button" disabled>-Z 下降</button>
+          <div id="jogCart" class="jog-grid">
+            <button class="jog" data-kind="cart" data-axis="x" data-dir="-1" type="button" disabled>-X 后退</button>
+            <button class="jog" data-kind="cart" data-axis="x" data-dir="1" type="button" disabled>+X 前进</button>
+            <button class="jog" data-kind="cart" data-axis="y" data-dir="-1" type="button" disabled>-Y 左移</button>
+            <button class="jog" data-kind="cart" data-axis="y" data-dir="1" type="button" disabled>+Y 右移</button>
+            <button class="jog" data-kind="cart" data-axis="z" data-dir="1" type="button" disabled>+Z 上升</button>
+            <button class="jog" data-kind="cart" data-axis="z" data-dir="-1" type="button" disabled>-Z 下降</button>
+            <button class="jog" data-kind="rot" data-axis="rx" data-dir="-1" type="button" disabled>-RX 滚转</button>
+            <button class="jog" data-kind="rot" data-axis="rx" data-dir="1" type="button" disabled>+RX 滚转</button>
+            <button class="jog" data-kind="rot" data-axis="ry" data-dir="-1" type="button" disabled>-RY 俯仰</button>
+            <button class="jog" data-kind="rot" data-axis="ry" data-dir="1" type="button" disabled>+RY 俯仰</button>
+            <button class="jog" data-kind="rot" data-axis="rz" data-dir="-1" type="button" disabled>-RZ 偏航</button>
+            <button class="jog" data-kind="rot" data-axis="rz" data-dir="1" type="button" disabled>+RZ 偏航</button>
+          </div>
+          <div id="jogJoint" class="jog-grid" hidden>
+            <button class="jog" data-kind="joint" data-j="0" data-dir="-1" type="button" disabled>J1 -</button>
+            <button class="jog" data-kind="joint" data-j="0" data-dir="1" type="button" disabled>J1 +</button>
+            <button class="jog" data-kind="joint" data-j="1" data-dir="-1" type="button" disabled>J2 -</button>
+            <button class="jog" data-kind="joint" data-j="1" data-dir="1" type="button" disabled>J2 +</button>
+            <button class="jog" data-kind="joint" data-j="2" data-dir="-1" type="button" disabled>J3 -</button>
+            <button class="jog" data-kind="joint" data-j="2" data-dir="1" type="button" disabled>J3 +</button>
+            <button class="jog" data-kind="joint" data-j="3" data-dir="-1" type="button" disabled>J4 -</button>
+            <button class="jog" data-kind="joint" data-j="3" data-dir="1" type="button" disabled>J4 +</button>
+            <button class="jog" data-kind="joint" data-j="4" data-dir="-1" type="button" disabled>J5 -</button>
+            <button class="jog" data-kind="joint" data-j="4" data-dir="1" type="button" disabled>J5 +</button>
+            <button class="jog" data-kind="joint" data-j="5" data-dir="-1" type="button" disabled>J6 -</button>
+            <button class="jog" data-kind="joint" data-j="5" data-dir="1" type="button" disabled>J6 +</button>
+          </div>
+          <div class="lease-row">
+            <button class="jog io-btn" data-kind="io" data-pin="0" data-val="1" type="button" disabled>工具 DO0 开</button>
+            <button class="jog io-btn" data-kind="io" data-pin="0" data-val="0" type="button" disabled>工具 DO0 关</button>
           </div>
           <div class="stop-row">
             <button id="refreshStatusBtn" type="button">刷新状态</button>

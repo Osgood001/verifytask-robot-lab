@@ -186,13 +186,14 @@ export class RobotRoom extends DurableObject {
       return this.callControl('stop',{},holder,8000);
     }
 
-    if(path==='/api/v1/robot/move'||path==='/api/v1/jobs/submit'){
+    if(path==='/api/v1/robot/move'||path==='/api/v1/robot/io'||path==='/api/v1/jobs/submit'){
       const cur=this.checkLease();
       if(!cur||cur.keyId!==keyId){
         return jsonResp({ok:false,error:'需要持有 10 分钟独占时段才能操作，请先调用 POST /api/v1/lease/acquire',lease:this.leaseView()},403);
       }
       let body={};
       try{body=JSON.parse(await req.text()||'{}')}catch{return jsonResp({error:'无效 JSON'},400)}
+      if(path==='/api/v1/robot/io')return this.callControl('io',body,holder,8000);
       if(path==='/api/v1/jobs/submit'){
         const vid=body.validation_id;
         const rec=vid&&this.validations.get(vid);

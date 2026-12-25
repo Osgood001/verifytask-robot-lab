@@ -410,6 +410,93 @@ end
                     ur5.close(control)
                 ur5.close(monitor)
 
+    def _execute_live_joint_move(
+        self,
+        expected_start_deg: list[float],
+        delta_deg: list[float],
+    ) -> dict[str, Any]:
+        if not self.live_armed:
+            raise RuntimeError("Gateway is not armed for live hardware execution.")
+        ur5 = _import_ur5()
+        with MOTION_LOCK_PATH.open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise RuntimeError("Another motion is already in progress (.motion.lock busy).") from None
+
+            monitor = ur5.connect(30012)
+            control = None
+            try:
+                stream = ur5.states(monitor, time.monotonic() + 45.0)
+                recent = []
+                for st in stream:
+                    recent.append(st)
+                    if len(recent) >= 4:
+                        break
+                if len(recent) != 4 or not all(_ur5_state_ready_strict(st) for st in recent):
+                    raise RuntimeError("Robot not confirmed connected, stationary, normal, and idle.")
+                control = ur5.connect(30002)
+                st0 = next(ur5.states(control, time.monotonic() + 7.0), None)
+                if st0 is None or not _ur5_state_ready_strict(st0):
+                    raise RuntimeError("Motion interface preflight failed.")
+                start_deg = [float(v) for v in st0["joint_deg"][:6]]
+                if max(abs(start_deg[i] - expected_start_deg[i]) for i in range(6)) > 1.0:
+                    raise RuntimeError("Joint angles changed before execution.")
+                target_rad = [math.radians(start_deg[i] + delta_deg[i]) for i in range(6)]
+                q_lit = "[" + ",".join(f"{v:.7f}" for v in target_rad) + "]"
+                script = f"""def remote_gateway_movej():
+  target_q = {q_lit}
+  if is_within_safety_limits(target_q):
+    movej(target_q, a=0.4, v=0.2, r=0)
+  end
+end
+"""
+                control.stdin.write(script.encode("ascii"))
+                control.stdin.flush()
+                stable = 0
+                last = None
+                for st in stream:
+                    last = st
+                    if self._cancel_event.is_set() or st["emergency"] or st["protective"] or st["safety_mode"] != 1:
+                        break
+                    err_deg = max(abs(st["joint_deg"][i] - (start_deg[i] + delta_deg[i])) for i in range(6))
+                    if not st["running"] and err_deg < 0.3 and max(abs(v) for v in st["joint_vel_deg"]) < 0.05:
+                        stable += 1
+                        if stable >= 4:
+                            break
+                    else:
+                        stable = 0
+                if last is None:
+                    raise RuntimeError("Outcome unavailable from monitor channel 30012.")
+                verified = stable >= 4 and last["safety_mode"] == 1 and not last["emergency"] and not last["protective"]
+                return {
+                    "ok": verified,
+                    "mode": "live",
+                    "executed": True,
+                    "final_joint_deg": [round(float(v), 3) for v in last["joint_deg"][:6]],
+                    "delta_joint_deg": [round(float(last["joint_deg"][i] - start_deg[i]), 3) for i in range(6)],
+                    "final_xyz_mm": [round(float(v) * 1000.0, 3) for v in last["pose"][:3]],
+                    "pose": last["pose"],
+                    "verified": verified,
+                    "safety_mode": last["safety_mode"],
+                }
+            finally:
+                if control is not None:
+                    ur5.close(control)
+                ur5.close(monitor)
+
+    def _send_live_io(self, kind: str, pin: int, value: bool) -> None:
+        ur5 = _import_ur5()
+        fn = "set_tool_digital_out" if kind == "tool" else "set_standard_digital_out"
+        val_lit = "True" if value else "False"
+        control = ur5.connect(30002)
+        try:
+            control.stdin.write(f"def remote_io():\n  {fn}({pin}, {val_lit})\nend\n".encode("ascii"))
+            control.stdin.flush()
+            time.sleep(0.12)
+        finally:
+            ur5.close(control)
+
     def _send_live_stop(self) -> None:
         ur5 = _import_ur5()
         control = ur5.connect(30002)
@@ -477,6 +564,59 @@ end
         ready, reason = check_robot_state_ready(st)
         if not ready:
             return 409, {"ok": False, "geofence_ok": False, "error": reason}
+
+        # Support 6-axis Joint-space jog: {"joint_deltas_deg": [dj1..dj6]}
+        if "joint_deltas_deg" in payload:
+            jd = payload["joint_deltas_deg"]
+            if not isinstance(jd, list) or len(jd) != 6 or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in jd):
+                return 400, {"ok": False, "error": "joint_deltas_deg must be a list of 6 finite numbers (degrees)."}
+            if max(abs(float(v)) for v in jd) > 15.0:
+                return 400, {"ok": False, "error": "Joint step cap exceeded: each joint delta must be within [-15, 15] deg."}
+            if max(abs(float(v)) for v in jd) < 0.05:
+                return 400, {"ok": False, "error": "Joint delta too small."}
+            cur_deg = [float(v) for v in st["joint_deg"][:6]]
+            if not self.live_armed:
+                return 200, {
+                    "ok": True, "mode": "dry_run", "executed": False, "holder": holder,
+                    "current_joint_deg": [round(v, 3) for v in cur_deg],
+                    "simulated_joint_deg": [round(cur_deg[i] + float(jd[i]), 3) for i in range(6)],
+                    "message": DRY_RUN_MSG,
+                }
+            self._cancel_event.clear()
+            try:
+                res = self._execute_live_joint_move(cur_deg, [float(v) for v in jd])
+                res["holder"] = holder
+                return (200 if res.get("verified") else 409), res
+            except Exception as err:
+                return 409, {"ok": False, "mode": "live", "executed": False, "error": str(err)}
+
+        # Support Cartesian orientation deltas (drx_deg, dry_deg, drz_deg) alongside XYZ
+        has_rot = any(k in payload for k in ("drx_deg", "dry_deg", "drz_deg"))
+        if has_rot and not any(k in payload for k in ("dx_mm", "dy_mm", "dz_mm", "target_xyz_mm")):
+            # Map pure wrist rotation directly to joint/rotvec safely via small rotvec delta
+            dr = [math.radians(float(payload.get(k, 0.0))) for k in ("drx_deg", "dry_deg", "drz_deg")]
+            if max(abs(math.degrees(v)) for v in dr) > 15.0:
+                return 400, {"ok": False, "error": "Orientation step cap exceeded: drx/dry/drz must be within [-15, 15] deg."}
+            cur_pose = [float(v) for v in st["pose"][:6]]
+            tgt_pose = cur_pose[:3] + [cur_pose[3] + dr[0], cur_pose[4] + dr[1], cur_pose[5] + dr[2]]
+            if not self.live_armed:
+                return 200, {"ok": True, "mode": "dry_run", "executed": False, "holder": holder, "simulated_pose": tgt_pose, "message": DRY_RUN_MSG}
+            ur5 = _import_ur5()
+            with MOTION_LOCK_PATH.open("a") as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    return 409, {"ok": False, "error": "Another motion is already in progress."}
+                control = ur5.connect(30002)
+                try:
+                    script = f"def remote_rot():\n  t={_pose_literal(tgt_pose)}\n  if is_within_safety_limits(t):\n    movel(t, a=0.05, v=0.02, r=0)\n  end\nend\n"
+                    control.stdin.write(script.encode("ascii"))
+                    control.stdin.flush()
+                    time.sleep(1.2)
+                finally:
+                    ur5.close(control)
+            st2 = self.fetch_local_state()
+            return 200, {"ok": True, "mode": "live", "executed": True, "holder": holder, "final_xyz_mm": [round(v * 1000.0, 3) for v in st2["pose"][:3]], "pose": st2["pose"], "joint_deg": st2["joint_deg"]}
 
         current_pose = [float(v) for v in st["pose"][:6]]
         current_xyz_m = current_pose[:3]
@@ -640,6 +780,19 @@ end
             "timestamp": _now_iso(),
         }
 
+    def handle_io(self, payload: dict[str, Any], holder: Any = None) -> tuple[int, dict[str, Any]]:
+        kind = str(payload.get("kind", "tool")).lower()
+        pin = payload.get("pin")
+        val = payload.get("value")
+        if kind not in ("tool", "standard") or type(pin) is not int or type(val) is not bool:
+            return 400, {"ok": False, "error": "Expected {kind: 'tool'|'standard', pin: int, value: bool}."}
+        if (kind == "tool" and not 0 <= pin <= 1) or (kind == "standard" and not 0 <= pin <= 7):
+            return 400, {"ok": False, "error": "Pin out of range (tool: 0..1, standard: 0..7)."}
+        if not self.live_armed:
+            return 200, {"ok": True, "mode": "dry_run", "executed": False, "kind": kind, "pin": pin, "value": val, "holder": holder}
+        self._send_live_io(kind, pin, val)
+        return 200, {"ok": True, "mode": "live", "executed": True, "kind": kind, "pin": pin, "value": val, "holder": holder}
+
     def dispatch(self, cmd: dict[str, Any]) -> dict[str, Any]:
         cmd_id = cmd.get("id", "")
         action = cmd.get("action")
@@ -653,6 +806,8 @@ end
                 status, data = self.handle_limits()
             elif action == "move":
                 status, data = self.handle_move(payload, holder=holder)
+            elif action == "io":
+                status, data = self.handle_io(payload, holder=holder)
             elif action == "execute_job":
                 status, data = self.handle_execute_job(payload, holder=holder)
             elif action == "stop":

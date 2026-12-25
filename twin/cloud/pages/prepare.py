@@ -60,6 +60,7 @@ put_static('feed.js', root / 'ui/feed.js')
 put_static('scene.png', root / 'output/scene.png')
 put_static('regrip_playback.json', root / 'output/regrip_playback.json')
 put_static('real_scene_layout.json', root / 'output/real_scene_layout.json')
+put_static('info.json', root / 'model/info.json')
 
 # Only 3 minimal Three.js modules (zero DAE, zero STL, zero MP4!)
 for rel in [

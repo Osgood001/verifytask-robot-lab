@@ -32,9 +32,10 @@ const staticMap={
  '/scene.png':['/static/scene.png','image/png','no-cache'],
  '/regrip_playback.json':['/static/regrip_playback.json','application/json; charset=utf-8','public,max-age=3600'],
  '/real_scene_layout.json':['/static/real_scene_layout.json','application/json; charset=utf-8','no-cache'],
+ '/info.json':['/static/info.json','application/json; charset=utf-8','public,max-age=3600'],
 };
 const apiGetPaths=new Set(['/api/v1/status','/api/v1/robot/limits']);
-const apiPostPaths=new Set(['/api/v1/sim/validate','/api/v1/lease/acquire','/api/v1/lease/heartbeat','/api/v1/lease/release','/api/v1/robot/move','/api/v1/robot/stop','/api/v1/jobs/submit']);
+const apiPostPaths=new Set(['/api/v1/sim/validate','/api/v1/lease/acquire','/api/v1/lease/heartbeat','/api/v1/lease/release','/api/v1/robot/move','/api/v1/robot/io','/api/v1/robot/stop','/api/v1/jobs/submit']);
 
 async function serveEdge(env,url,assetPath,contentType,cacheControl,isHtml=false){
  const r=await env.ASSETS.fetch(new Request(new URL(assetPath,url.origin)));
