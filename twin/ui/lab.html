@@ -51,9 +51,10 @@
 
       <div class="playback">
         <div class="strip">
-          <button id="playBtn" class="accent" type="button">▶ 播放仿真</button>
+          <button id="liveModeBtn" class="accent" type="button">● 实时状态</button>
+          <button id="playBtn" type="button">▶ 回放 14s 仿真</button>
           <button id="resetBtn" type="button" title="从头回放">↺</button>
-          <b id="clock">0.00 / 14.00 s</b>
+          <b id="clock">LIVE 6-DOF</b>
           <input id="seek" type="range" min="0" max="14" step="0.033" value="0" aria-label="仿真时间">
           <select id="speed" aria-label="倍速">
             <option value="0.5">0.5×</option>
@@ -148,8 +149,9 @@
             <button class="jog" data-kind="joint" data-j="5" data-dir="1" type="button" disabled>J6 +</button>
           </div>
           <div class="lease-row">
-            <button class="jog io-btn" data-kind="io" data-pin="0" data-val="1" type="button" disabled>工具 DO0 开</button>
-            <button class="jog io-btn" data-kind="io" data-pin="0" data-val="0" type="button" disabled>工具 DO0 关</button>
+            <button class="jog" data-kind="grip" data-action="activate" type="button" disabled>激活夹爪</button>
+            <button class="jog" data-kind="grip" data-action="open" type="button" disabled>张开 85mm</button>
+            <button class="jog" data-kind="grip" data-action="close" type="button" disabled>轻夹闭合</button>
           </div>
           <div class="stop-row">
             <button id="refreshStatusBtn" type="button">刷新状态</button>

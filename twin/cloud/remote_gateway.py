@@ -492,6 +492,129 @@ end
                     ur5.close(control)
                 ur5.close(monitor)
 
+    def _robotiq_query(self, commands: list[str]) -> dict[str, int]:
+        import os as _os, select as _select
+        ur5 = _import_ur5()
+        proc = ur5.connect(63352)
+        out: dict[str, int] = {}
+        try:
+            for cmd in commands:
+                proc.stdin.write((cmd.strip() + "\n").encode("ascii"))
+                proc.stdin.flush()
+                r, _, _ = _select.select([proc.stdout], [], [], 1.2)
+                if r:
+                    txt = _os.read(proc.stdout.fileno(), 256).decode("ascii", "replace").strip()
+                    for line in txt.splitlines():
+                        parts = line.strip().split()
+                        if len(parts) == 2 and parts[1].lstrip("-").isdigit():
+                            out[parts[0].upper()] = int(parts[1])
+        finally:
+            ur5.close(proc)
+        return out
+
+    def _read_gripper_state(self) -> dict[str, Any] | None:
+        try:
+            res = self._robotiq_query(["GET ACT", "GET POS", "GET OBJ", "GET STA"])
+            if not res:
+                return None
+            pos = res.get("POS", 0)
+            opening_mm = round(max(0.0, min(85.0, (1.0 - pos / 255.0) * 85.0)), 1)
+            return {
+                "online": True,
+                "act": res.get("ACT", 0),
+                "sta": res.get("STA", 0),
+                "obj": res.get("OBJ", 0),
+                "pos": pos,
+                "opening_mm": opening_mm,
+            }
+        except Exception as err:
+            return {"online": False, "error": str(err)}
+
+    def handle_gripper(self, payload: dict[str, Any], holder: Any = None) -> tuple[int, dict[str, Any]]:
+        action = str(payload.get("action", "")).lower()
+        if action == "status" or (not action and "pos" not in payload and "opening_mm" not in payload):
+            g = self._read_gripper_state()
+            return (200 if g and g.get("online") else 503), {"ok": bool(g and g.get("online")), "gripper": g}
+
+        if not self.live_armed:
+            return 200, {"ok": True, "mode": "dry_run", "executed": False, "payload": payload, "holder": holder}
+
+        if action == "activate":
+            self._robotiq_query(["SET ACT 1", "SET GTO 1"])
+            for _ in range(15):
+                time.sleep(0.2)
+                g = self._read_gripper_state()
+                if g and g.get("sta") == 3:
+                    return 200, {"ok": True, "mode": "live", "executed": True, "gripper": g, "holder": holder}
+            return 200, {"ok": True, "mode": "live", "executed": True, "gripper": self._read_gripper_state(), "holder": holder}
+
+        # Determine target pos (0=open 85mm, 255=closed 0mm)
+        if action == "open":
+            pos = 0
+        elif action == "close":
+            pos = int(payload.get("pos", 220))
+        elif "opening_mm" in payload:
+            om = float(payload["opening_mm"])
+            if not 0.0 <= om <= 85.0:
+                return 400, {"ok": False, "error": "opening_mm must be in [0, 85]."}
+            pos = int(round((1.0 - om / 85.0) * 255.0))
+        elif "pos" in payload:
+            pos = int(payload["pos"])
+        else:
+            return 400, {"ok": False, "error": "Provide action ('open'|'close'|'activate'|'status'), pos (0..255), or opening_mm (0..85)."}
+
+        if not 0 <= pos <= 255:
+            return 400, {"ok": False, "error": "pos must be in [0, 255]."}
+        speed = max(1, min(255, int(payload.get("speed", 100))))
+        force = max(0, min(255, int(payload.get("force", 35))))
+
+        cur = self._read_gripper_state()
+        cmds = []
+        if not cur or cur.get("act") != 1 or cur.get("sta") != 3:
+            cmds.extend(["SET ACT 1", "SET GTO 1"])
+        cmds.extend([f"SET SPE {speed}", f"SET FOR {force}", f"SET POS {pos}", "SET GTO 1"])
+        self._robotiq_query(cmds)
+        final_g = None
+        for _ in range(16):
+            time.sleep(0.2)
+            final_g = self._read_gripper_state()
+            if final_g and final_g.get("obj") in (1, 2, 3):
+                break
+        return 200, {
+            "ok": True,
+            "mode": "live",
+            "executed": True,
+            "requested": {"pos": pos, "speed": speed, "force": force},
+            "gripper": final_g,
+            "holder": holder,
+        }
+
+    def handle_camera_frame(self, payload: dict[str, Any], holder: Any = None) -> tuple[int, dict[str, Any]]:
+        import base64 as _b64, struct as _struct
+        try:
+            req = urllib.request.Request(f"{self.console_url}/state", headers={"X-RGBD-Preview": "1"})
+            st = json.loads(urllib.request.urlopen(req, timeout=2.0).read().decode("utf-8"))
+            raw = urllib.request.urlopen(f"{self.console_url}/rgbd", timeout=3.0).read()
+            mlen, rlen, dlen = _struct.unpack_from(">III", raw, 0)
+            off = 12
+            meta = json.loads(raw[off:off + mlen].decode("utf-8")); off += mlen
+            rgb = raw[off:off + rlen]; off += rlen
+            dep = raw[off:off + dlen]
+            include_depth = bool(payload.get("include_depth", False))
+            res = {
+                "ok": True,
+                "meta": meta,
+                "rgb_base64": _b64.b64encode(rgb).decode("ascii"),
+                "pose_6d": st.get("pose"),
+                "joint_deg": st.get("joint_deg"),
+                "timestamp": _now_iso(),
+            }
+            if include_depth:
+                res["depth_base64"] = _b64.b64encode(dep).decode("ascii")
+            return 200, res
+        except Exception as err:
+            return 503, {"ok": False, "error": f"Camera frame unavailable: {err}"}
+
     def _send_live_io(self, kind: str, pin: int, value: bool) -> None:
         ur5 = _import_ur5()
         fn = "set_tool_digital_out" if kind == "tool" else "set_standard_digital_out"
@@ -552,6 +675,7 @@ end
             "pose": pose,
             "pose_xyz_mm": pose_xyz_mm,
             "joint_deg": st.get("joint_deg"),
+            "gripper": self._read_gripper_state() if self._state_provider is None else None,
             "camera": st.get("camera"),
             "ready_for_motion": ready,
             "ready_reason": ready_reason,
@@ -808,7 +932,7 @@ end
         holder = cmd.get("holder")
 
         sdir = None
-        record_actions = {"move", "io", "execute_job", "stop"}
+        record_actions = {"move", "gripper", "io", "execute_job", "stop"}
         if self._recorder is not None and action in record_actions:
             try:
                 sdir = self._recorder.start_operation(holder, str(action))
@@ -819,8 +943,12 @@ end
                 status, data = self.handle_status()
             elif action == "limits":
                 status, data = self.handle_limits()
+            elif action == "camera_frame":
+                status, data = self.handle_camera_frame(payload, holder=holder)
             elif action == "move":
                 status, data = self.handle_move(payload, holder=holder)
+            elif action == "gripper":
+                status, data = self.handle_gripper(payload, holder=holder)
             elif action == "io":
                 status, data = self.handle_io(payload, holder=holder)
             elif action == "execute_job":

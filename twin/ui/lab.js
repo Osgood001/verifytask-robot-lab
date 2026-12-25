@@ -298,7 +298,7 @@ stages.forEach(([t0, label]) => {
   const b = document.createElement('button');
   b.type = 'button';
   b.textContent = label;
-  b.onclick = () => { curTime = t0; applyFrame(curTime); };
+  b.onclick = () => { if (liveControlMode) setLiveControlMode(false); curTime = t0; applyFrame(curTime); };
   $('stages').append(b);
   stageBtns.push({t0, label, b});
 });
@@ -394,15 +394,21 @@ addBox(liveTool, 0, -0.042, 0.020, 0.035, 0.007, 0.068, mAlloy, 0.002);
 addBox(liveTool, 0, -0.059, 0.030, 0.039, 0.029, 0.054, mSeam, 0.003);
 addRod(liveTool, [0, -0.059, 0.057], [0, -0.059, 0.098], 0.014, mBlack);
 addRod(liveTool, [0, -0.059, 0.098], [0, -0.059, 0.100], 0.011, mGlass);
-// Parallel linkages + pale machined finger pads extending to TCP Z = 0.208 m
+// Parallel linkages + sliding pale machined finger pads extending to TCP Z = 0.208 m (animated by live Robotiq 63352 opening_mm!)
+const liveFingers = [];
 for (const s of [-1, 1]) {
-  addRod(liveTool, [s * 0.030, -0.016, 0.065], [s * 0.038, -0.016, 0.128], 0.006, mBlack);
-  addRod(liveTool, [s * 0.030, 0.016, 0.065], [s * 0.038, 0.016, 0.128], 0.006, mBlack);
-  addBox(liveTool, s * 0.038, 0, 0.136, 0.015, 0.033, 0.034, mBlack, 0.002);
-  addBox(liveTool, s * 0.038, 0, 0.156, 0.014, 0.026, 0.016, mAlum, 0.0013);
-  addBox(liveTool, s * 0.035, 0, 0.186, 0.007, 0.023, 0.056, mWhite, 0.0013);
-  addBox(liveTool, s * 0.035, 0, 0.214, 0.007, 0.023, 0.002, mSteel, 0.0005);
+  addRod(liveTool, [s * 0.030, -0.016, 0.065], [s * 0.036, -0.016, 0.128], 0.006, mBlack);
+  addRod(liveTool, [s * 0.030, 0.016, 0.065], [s * 0.036, 0.016, 0.128], 0.006, mBlack);
+  const fg = new T.Group();
+  liveTool.add(fg);
+  addBox(fg, s * 0.006, 0, 0.136, 0.015, 0.033, 0.034, mBlack, 0.002);
+  addBox(fg, s * 0.006, 0, 0.156, 0.014, 0.026, 0.016, mAlum, 0.0013);
+  addBox(fg, s * 0.0035, 0, 0.186, 0.007, 0.023, 0.056, mWhite, 0.0013);
+  addBox(fg, s * 0.0035, 0, 0.214, 0.007, 0.023, 0.002, mSteel, 0.0005);
+  fg.position.x = s * 0.035;
+  liveFingers.push({fg, s});
 }
+let liveGripper = null;
 // Crisp RGB 3D orientation axes triad at exact TCP (Z = 0.208 m) so tool orientation is unmistakable
 const liveTcpAxes = new T.AxesHelper(0.065);
 liveTcpAxes.position.set(0, 0, 0.208);
@@ -447,16 +453,21 @@ function applyLive6DOF(jointDeg, pose6) {
   const tcpWorld = new T.Vector3().setFromMatrixPosition(tcpM);
   tcpMarker.position.copy(tcpWorld);
 
+  // Sync real Robotiq 63352 finger opening width
+  const openMm = liveGripper && typeof liveGripper.opening_mm === 'number' ? liveGripper.opening_mm : 40.0;
+  for (const lf of liveFingers) lf.fg.position.x = lf.s * (openMm * 0.0005 + 0.002);
+
   const xyzMm = liveTcpMm || [(tcpWorld.x + 0.596) * 1000, tcpWorld.y * 1000, tcpWorld.z * 1000];
   const rvec = (livePose6 && livePose6.length >= 6)
     ? ` | R[${livePose6.slice(3, 6).map(v => v.toFixed(2)).join(', ')}]`
     : '';
-  $('modeTag').textContent = 'LIVE 6-DOF · 实机六轴精确同步';
+  $('modeTag').textContent = 'LIVE 6-DOF · 实机实时状态';
   $('stageName').textContent = `TCP [${xyzMm.map(v => v.toFixed(1)).join(', ')}] mm${rvec}`;
-  $('hudGap').textContent = `J1-3: ${qDeg.slice(0, 3).map(v => v.toFixed(0) + '°').join(' ')}`;
-  $('hudForce').textContent = `J4-6: ${qDeg.slice(3, 6).map(v => v.toFixed(0) + '°').join(' ')}`;
-  $('hudFace').textContent = '6-DOF';
-  $('hudSeat').textContent = '围栏正常';
+  $('clock').textContent = 'LIVE 6-DOF';
+  $('hudGap').textContent = liveGripper?.online ? `${openMm.toFixed(1)} (POS ${liveGripper.pos})` : '读取中';
+  $('hudForce').textContent = `J1-3 ${qDeg.slice(0, 3).map(v => v.toFixed(0) + '°').join(' ')}`;
+  $('hudFace').textContent = `J4-6 ${qDeg.slice(3, 6).map(v => v.toFixed(0) + '°').join(' ')}`;
+  $('hudSeat').textContent = liveGripper?.act ? '夹爪已激活' : '夹爪待激活';
   dirty = true;
 }
 
@@ -470,9 +481,11 @@ function setLiveControlMode(on) {
   cup.visible = !on;
   tray.visible = !on;
   die.visible = !on;
+  $('liveModeBtn').classList.toggle('accent', on);
+  $('playBtn').classList.toggle('accent', !on);
   if (on) {
     playing = false;
-    $('playBtn').textContent = '▶ 回到仿真回放';
+    $('playBtn').textContent = '▶ 回放 14s 仿真';
     stageBtns.forEach(s => s.b.classList.remove('active'));
     applyLive6DOF(liveJointDeg, livePose6);
   } else {
@@ -482,22 +495,23 @@ function setLiveControlMode(on) {
   dirty = true;
 }
 
+$('liveModeBtn').onclick = () => setLiveControlMode(true);
 $('playBtn').onclick = () => {
   if (liveControlMode) {
     setLiveControlMode(false);
     playing = true;
-    $('playBtn').textContent = '⏸ 暂停';
+    $('playBtn').textContent = '⏸ 暂停回放';
     return;
   }
   playing = !playing;
-  $('playBtn').textContent = playing ? '⏸ 暂停' : '▶ 播放仿真';
+  $('playBtn').textContent = playing ? '⏸ 暂停回放' : '▶ 回放 14s 仿真';
 };
-$('resetBtn').onclick = () => { setLiveControlMode(false); curTime = 0; playing = true; $('playBtn').textContent = '⏸ 暂停'; applyFrame(0); };
+$('resetBtn').onclick = () => { setLiveControlMode(false); curTime = 0; playing = true; $('playBtn').textContent = '⏸ 暂停回放'; applyFrame(0); };
 $('seek').oninput = e => { if (liveControlMode) setLiveControlMode(false); curTime = Number(e.target.value); applyFrame(curTime); };
 $('speed').onchange = e => { speed = Number(e.target.value); };
 
-applyFrame(0);
-$('playBtn').textContent = '⏸ 暂停';
+// Default on page load: LIVE 6-DOF real-time status (playback is incremental!)
+setLiveControlMode(true);
 $('busy').remove();
 document.body.dataset.ready = 'yes';
 
@@ -574,6 +588,7 @@ async function refreshStatus() {
     gwEl.className = 'pill ' + (!gwOnline ? 'warn' : mode === 'live' ? 'live' : 'ok');
     gwEl.textContent = !gwOnline ? '控制网关离线' : (mode === 'live' ? 'LIVE 真机已武装' : '网关在线 · dry_run');
 
+    if (hw.gripper) liveGripper = hw.gripper;
     if (hw.joint_deg && hw.joint_deg.length === 6) {
       liveJointDeg = hw.joint_deg;
     }
@@ -639,7 +654,6 @@ $('releaseBtn').onclick = async () => {
   heldLease = false;
   leaseExpireAt = 0;
   setJogEnabled(false);
-  setLiveControlMode(false);
   $('leaseInfo').className = 'status-box';
   $('leaseInfo').textContent = ok ? `已释放时段（本次使用 ${data.used_sec || 0}s）` : (data.error || '释放失败');
   logCtrl(ok ? `已释放租约 (用时 ${data.used_sec || 0}s)` : `释放失败: ${data.error}`);
@@ -655,6 +669,16 @@ $('ctrlSpace').onchange = () => {
 document.querySelectorAll('.jog').forEach(btn => {
   btn.onclick = async () => {
     const kind = btn.dataset.kind || 'cart';
+    if (kind === 'grip') {
+      const action = btn.dataset.action;
+      logCtrl(`Robotiq 夹爪: ${action} ...`);
+      const body = action === 'close' ? {action: 'close', pos: 215, speed: 80, force: 30} : {action};
+      const {ok, status, data} = await apiFetch('/api/v1/robot/gripper', 'POST', body);
+      if (ok && data.gripper) liveGripper = data.gripper;
+      logCtrl(ok ? `OK [${data.mode}] POS=${data.gripper?.pos} (${data.gripper?.opening_mm} mm, OBJ=${data.gripper?.obj})` : `失败 (${status}): ${data.error || ''}`);
+      refreshStatus();
+      return;
+    }
     if (kind === 'io') {
       const pin = Number(btn.dataset.pin), value = btn.dataset.val === '1';
       logCtrl(`工具 IO: DO${pin} -> ${value ? 'ON' : 'OFF'} ...`);
@@ -732,18 +756,20 @@ function updatePrompt() {
    Content-Type: application/json
 
 2. 必须遵守的标准调用流程：
-   (1) 查看实时状态与位姿：
+   (1) 查看实时状态、六轴姿态与 Robotiq 夹爪开度：
        GET https://robot.verifytask.cn/api/v1/status
-   (2) 查看 3D 电子围栏与步长上限：
+   (2) 获取实时 RealSense D455 相机帧（含 6D 位姿与六轴角度，加 ?depth=1 附带深度图）：
+       GET https://robot.verifytask.cn/api/v1/camera/frame
+   (3) 查看 3D 电子围栏与步长上限：
        GET https://robot.verifytask.cn/api/v1/robot/limits
        （硬围栏 X∈[300,680] mm, Y∈[-420,50] mm, Z∈[40,450] mm；单步 <= 30 mm）
-   (3) 申请 10 分钟独占操作时段（全局互斥，防止多人冲突）：
+   (4) 申请 10 分钟独占操作时段（全局互斥，防止多人冲突）：
        POST https://robot.verifytask.cn/api/v1/lease/acquire   Body: {}
-   (4) 交互式全自由度控制（笛卡尔 6-DOF / 六轴关节 movej / 工具 IO）：
-       - 位置点动（<=30 mm）：POST /api/v1/robot/move   Body: {"dx_mm": 10, "dy_mm": 0, "dz_mm": -10}
-       - 姿态点动（<=15°）：  POST /api/v1/robot/move   Body: {"drx_deg": 0, "dry_deg": 5, "drz_deg": 0}
-       - 六轴关节（<=15°）：  POST /api/v1/robot/move   Body: {"joint_deltas_deg": [0,0,0,0,5,0]}
-       - 工具/标准数字 IO：   POST /api/v1/robot/io     Body: {"kind": "tool", "pin": 0, "value": true}
+   (5) 交互式全自由度控制（笛卡尔 6-DOF / 六轴关节 / Robotiq 63352 夹爪）：
+       - 位置点动（<=30 mm）：POST /api/v1/robot/move     Body: {"dx_mm": 10, "dy_mm": 0, "dz_mm": -10}
+       - 姿态点动（<=15°）：  POST /api/v1/robot/move     Body: {"drx_deg": 0, "dry_deg": 5, "drz_deg": 0}
+       - 六轴关节（<=15°）：  POST /api/v1/robot/move     Body: {"joint_deltas_deg": [0,0,0,0,5,0]}
+       - Robotiq 夹爪控制：   POST /api/v1/robot/gripper  Body: {"action": "open"} / {"opening_mm": 60, "force": 30} / {"pos": 200, "speed": 80, "force": 30}
    (5) 若需提交多航点轨迹，先做仿真安全预检再提交：
        POST https://robot.verifytask.cn/api/v1/sim/validate   Body: {"waypoints":[{"x":550,"y":-220,"z":260}]}
        POST https://robot.verifytask.cn/api/v1/jobs/submit    Body: {"validation_id":"<上一步返回>","waypoints":[{"dz_mm":-5}]}
