@@ -6,9 +6,10 @@ API_KEYS_LOCAL.txt
 .env
 .env.*
 
-# Runtime / lock / logs
+# Runtime / lock / logs / recorded episodes
 .motion.lock
 *.log
+recordings/
 __pycache__/
 *.pyc
 .DS_Store

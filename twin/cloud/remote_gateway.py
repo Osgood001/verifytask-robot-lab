@@ -272,6 +272,13 @@ class RemoteGateway:
         self.console_url = console_url.rstrip("/")
         self._state_provider = state_provider
         self._cancel_event = threading.Event()
+        self._recorder = None
+        if state_provider is None:
+            try:
+                from recorder import EpisodeRecorder
+                self._recorder = EpisodeRecorder(console_url=self.console_url)
+            except Exception:
+                self._recorder = None
 
     def fetch_local_state(self) -> dict[str, Any]:
         if self._state_provider is not None:
@@ -549,6 +556,7 @@ end
             "ready_for_motion": ready,
             "ready_reason": ready_reason,
             "limits": limits,
+            "recording": self._recorder.info() if self._recorder else None,
             "timestamp": _now_iso(),
         }
 
@@ -799,6 +807,13 @@ end
         payload = cmd.get("payload") or {}
         holder = cmd.get("holder")
 
+        sdir = None
+        record_actions = {"move", "io", "execute_job", "stop"}
+        if self._recorder is not None and action in record_actions:
+            try:
+                sdir = self._recorder.start_operation(holder, str(action))
+            except Exception:
+                sdir = None
         try:
             if action == "status":
                 status, data = self.handle_status()
@@ -816,6 +831,14 @@ end
                 status, data = 400, {"ok": False, "error": f"Unsupported action: {action!r}"}
         except Exception as err:
             status, data = 500, {"ok": False, "error": f"Gateway internal error: {err}"}
+        finally:
+            if self._recorder is not None and sdir is not None:
+                try:
+                    rec_meta = self._recorder.finish_operation(sdir, holder, str(action), payload, status, data)
+                    if isinstance(data, dict):
+                        data["recording"] = rec_meta
+                except Exception:
+                    pass
 
         return {"id": cmd_id, "status": status, "data": data}
 
