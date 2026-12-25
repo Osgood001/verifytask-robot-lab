@@ -35,11 +35,11 @@ DEFAULT_CONTROL_SECRET = Path.home() / ".config" / "robot-verifytask" / "control
 DEFAULT_CONSOLE_URL = "http://127.0.0.1:8765"
 ORIGINS = ["robot.verifytask.cn", "robot-verifytask.pages.dev"]
 
-# Strict hardware safety envelope (UR5 base frame, meters)
+# Strict hardware safety envelope (UR5 base frame, meters; pedestal is ~50 mm above optical breadboard)
 WORKSPACE_BOUNDS_M: dict[str, tuple[float, float]] = {
     "x": (0.30, 0.68),
-    "y": (-0.42, 0.05),
-    "z": (0.04, 0.45),  # 40 mm minimum Z: table floor anti-collision guard
+    "y": (-0.42, 0.12),
+    "z": (-0.03, 0.45),  # -30 mm minimum Z: ~20 mm above optical breadboard surface
 }
 MAX_STEP_MM = 30.0
 MAX_VELOCITY_M_S = 0.03
@@ -492,41 +492,64 @@ end
                     ur5.close(control)
                 ur5.close(monitor)
 
-    def _robotiq_query(self, commands: list[str]) -> dict[str, int]:
+    def _robotiq_session(self, commands: list[str], wait_for: str | None = None, timeout_s: float = 4.5) -> dict[str, int]:
+        """Run Robotiq 63352 commands over a SINGLE SSH tunnel (fast, ~0.5-2s total)."""
         import os as _os, select as _select
         ur5 = _import_ur5()
         proc = ur5.connect(63352)
         out: dict[str, int] = {}
+
+        def send_read(cmd: str) -> None:
+            proc.stdin.write((cmd.strip() + "\n").encode("ascii"))
+            proc.stdin.flush()
+            r, _, _ = _select.select([proc.stdout], [], [], 1.0)
+            if r:
+                txt = _os.read(proc.stdout.fileno(), 256).decode("ascii", "replace").strip()
+                for line in txt.splitlines():
+                    parts = line.strip().split()
+                    if len(parts) == 2 and parts[1].lstrip("-").isdigit():
+                        out[parts[0].upper()] = int(parts[1])
+
         try:
             for cmd in commands:
-                proc.stdin.write((cmd.strip() + "\n").encode("ascii"))
-                proc.stdin.flush()
-                r, _, _ = _select.select([proc.stdout], [], [], 1.2)
-                if r:
-                    txt = _os.read(proc.stdout.fileno(), 256).decode("ascii", "replace").strip()
-                    for line in txt.splitlines():
-                        parts = line.strip().split()
-                        if len(parts) == 2 and parts[1].lstrip("-").isdigit():
-                            out[parts[0].upper()] = int(parts[1])
+                send_read(cmd)
+            if wait_for:
+                deadline = time.monotonic() + timeout_s
+                while time.monotonic() < deadline:
+                    time.sleep(0.2)
+                    send_read("GET ACT")
+                    send_read("GET STA")
+                    send_read("GET OBJ")
+                    send_read("GET POS")
+                    if wait_for == "sta3" and out.get("STA") == 3:
+                        break
+                    if wait_for == "done" and out.get("OBJ") in (1, 2, 3):
+                        break
+            else:
+                for q in ("GET ACT", "GET STA", "GET OBJ", "GET POS"):
+                    if q.split()[1] not in out:
+                        send_read(q)
         finally:
             ur5.close(proc)
         return out
 
+    def _format_gripper(self, res: dict[str, int]) -> dict[str, Any] | None:
+        if not res:
+            return None
+        pos = res.get("POS", 0)
+        opening_mm = round(max(0.0, min(85.0, (1.0 - pos / 255.0) * 85.0)), 1)
+        return {
+            "online": True,
+            "act": res.get("ACT", 0),
+            "sta": res.get("STA", 0),
+            "obj": res.get("OBJ", 0),
+            "pos": pos,
+            "opening_mm": opening_mm,
+        }
+
     def _read_gripper_state(self) -> dict[str, Any] | None:
         try:
-            res = self._robotiq_query(["GET ACT", "GET POS", "GET OBJ", "GET STA"])
-            if not res:
-                return None
-            pos = res.get("POS", 0)
-            opening_mm = round(max(0.0, min(85.0, (1.0 - pos / 255.0) * 85.0)), 1)
-            return {
-                "online": True,
-                "act": res.get("ACT", 0),
-                "sta": res.get("STA", 0),
-                "obj": res.get("OBJ", 0),
-                "pos": pos,
-                "opening_mm": opening_mm,
-            }
+            return self._format_gripper(self._robotiq_session(["GET ACT", "GET POS", "GET OBJ", "GET STA"]))
         except Exception as err:
             return {"online": False, "error": str(err)}
 
@@ -540,13 +563,8 @@ end
             return 200, {"ok": True, "mode": "dry_run", "executed": False, "payload": payload, "holder": holder}
 
         if action == "activate":
-            self._robotiq_query(["SET ACT 1", "SET GTO 1"])
-            for _ in range(15):
-                time.sleep(0.2)
-                g = self._read_gripper_state()
-                if g and g.get("sta") == 3:
-                    return 200, {"ok": True, "mode": "live", "executed": True, "gripper": g, "holder": holder}
-            return 200, {"ok": True, "mode": "live", "executed": True, "gripper": self._read_gripper_state(), "holder": holder}
+            res = self._robotiq_session(["SET ACT 1", "SET GTO 1"], wait_for="sta3", timeout_s=4.5)
+            return 200, {"ok": True, "mode": "live", "executed": True, "gripper": self._format_gripper(res), "holder": holder}
 
         # Determine target pos (0=open 85mm, 255=closed 0mm)
         if action == "open":
@@ -568,24 +586,14 @@ end
         speed = max(1, min(255, int(payload.get("speed", 100))))
         force = max(0, min(255, int(payload.get("force", 35))))
 
-        cur = self._read_gripper_state()
-        cmds = []
-        if not cur or cur.get("act") != 1 or cur.get("sta") != 3:
-            cmds.extend(["SET ACT 1", "SET GTO 1"])
-        cmds.extend([f"SET SPE {speed}", f"SET FOR {force}", f"SET POS {pos}", "SET GTO 1"])
-        self._robotiq_query(cmds)
-        final_g = None
-        for _ in range(16):
-            time.sleep(0.2)
-            final_g = self._read_gripper_state()
-            if final_g and final_g.get("obj") in (1, 2, 3):
-                break
+        cmds = ["SET ACT 1", f"SET SPE {speed}", f"SET FOR {force}", f"SET POS {pos}", "SET GTO 1"]
+        res = self._robotiq_session(cmds, wait_for="done", timeout_s=4.5)
         return 200, {
             "ok": True,
             "mode": "live",
             "executed": True,
             "requested": {"pos": pos, "speed": speed, "force": force},
-            "gripper": final_g,
+            "gripper": self._format_gripper(res),
             "holder": holder,
         }
 
@@ -1069,8 +1077,8 @@ def run_self_test() -> int:
     )
     assert r1["status"] == 400 and not r1["data"]["ok"], f"Expected z=10mm reject, got {r1}"
 
-    # 1b. Table floor geofence rejection even within 30 mm step (start at z=55mm, dz=-25mm -> z=30mm)
-    low_state = dict(mock_state, pose=[0.48, -0.20, 0.055, 0.0, 3.14, 0.0])
+    # 1b. Table floor geofence rejection even within 30 mm step (start at z=-15mm, dz=-25mm -> z=-40mm < -30mm)
+    low_state = dict(mock_state, pose=[0.48, -0.20, -0.015, 0.0, 3.14, 0.0])
     gw_low = RemoteGateway(live_armed=False, state_provider=lambda: dict(low_state))
     r1b = gw_low.dispatch(
         {
@@ -1165,7 +1173,7 @@ def run_self_test() -> int:
     r7_status = gw.dispatch({"id": "t7a", "action": "status"})
     assert r7_status["status"] == 200 and r7_status["data"]["mode"] == "dry_run"
     r7_limits = gw.dispatch({"id": "t7b", "action": "limits"})
-    assert r7_limits["status"] == 200 and r7_limits["data"]["workspace_m"]["z"] == [0.04, 0.45]
+    assert r7_limits["status"] == 200 and r7_limits["data"]["workspace_m"]["z"] == [-0.03, 0.45]
     r7_stop = gw.dispatch({"id": "t7c", "action": "stop"})
     assert r7_stop["status"] == 200 and r7_stop["data"]["stopped"] is True
 
